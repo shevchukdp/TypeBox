@@ -1,0 +1,163 @@
+# TypeBox - tasks & backlog (handoff 2026-12-21)
+
+Status: `[x]` done · `[~]` in progress · `[ ]` todo · `[!]` blocked.
+
+Master plan: [ROADMAP-V1.md](ROADMAP-V1.md) · Recovery spec: [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md) ·
+Rules: [PROJECT_RULES.md](PROJECT_RULES.md) · Release cycle: [RELEASE.md](RELEASE.md) ·
+Research log: [RESEARCH_PLAN.md](RESEARCH_PLAN.md) · Playbook: [PLAYBOOK-AI-DEV.md](PLAYBOOK-AI-DEV.md).
+
+Current state (2026-12-21): **latest shipped release = v0.38.0** (`3b73c4b`, 44 releases,
+CI green). v0.39.0 "trust" was implemented locally and its 35-assert suite was green
+(35/35 x2) on 2026-11-21, but it was never committed or released; the local source,
+tests and docs were lost in the 2026-11-29 workspace wipe. The compiled v0.39.0 binary
+survived and is verified; it is stored as an oracle on branch
+`handoff-artifacts-2026-12-21`.
+
+---
+
+## Phase 0 - bootstrap the new machine (do first)
+
+- [ ] Clone `https://github.com/shevchukdp/TypeBox.git`, read `docs/HANDOFF-2026-12-21.md`,
+      this file, `docs/PROJECT_RULES.md`, `docs/RELEASE.md`, `docs/RESEARCH_PLAN.md`,
+      `docs/PLAYBOOK-AI-DEV.md`, `docs/VERSIONING.md`, `docs/ROADMAP-V1.md`.
+- [ ] Install the toolchain: Git + CMake + Ninja + MSVC (the CI path,
+      `windows-latest`) and/or MinGW-w64 (local path used for v0.39; commands in
+      `docs/RELEASE.md`).
+- [ ] Create a **new** fine-grained GitHub PAT (repository `shevchukdp/TypeBox`,
+      Contents: Read and write; Metadata: Read). Store it in the environment variable
+      `GH_PAT` (or a credential manager). Never write it into a file, script, commit
+      or `.git/config`. **Revoke the old PAT** (it was exposed in old-machine temp
+      scripts and the session DB).
+- [ ] Set `git remote set-url origin https://github.com/shevchukdp/TypeBox.git`
+      (no token in the URL); push with a transient token URL that reads `$env:GH_PAT`.
+- [ ] Download the oracle artifacts from branch `handoff-artifacts-2026-12-21`
+      (`TypeBox-0.39.0-oracle.exe`, `tbtest.exe`, helpers; see `MANIFEST.md` on that
+      branch) and verify their sha256.
+- [ ] Build v0.38.0 from `main` and run a headless smoke in a fresh scratch dir
+      (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`): log line `TypeBox 0.38.0 started`, no
+      `TypeBox.ini` created.
+
+## Phase 1 - QA stand into the repository (`tests/`)
+
+The old harness and all suites lived in `C:\temp\opencode` and were never tracked in
+git; they are gone. Rebuild them **inside the repo** so the next machine transfer
+cannot lose them. Contracts and probe list: `docs/HANDOFF-2026-12-21.md` §3.
+
+- [ ] `tests/harness/tbtest.c` + build note: probes 31-35 (v0.28-37), 36
+      `obstate`/`obconfetti`, 37 open settings, 39 `followlog`, 40 `dwmtint`,
+      41 `trustlamp`, 42 `dangercheck`; COPYDATA dwData 38 `setsearch`, 39 `hygiene`,
+      41 `trustedit`; commands `okclick`, `settextid`, `dragmove`, `ddrows`,
+      `setsearch`, `mainkey`, `setmainhex`, `hotkey`, `visible`, `maintext`,
+      `dropfiles`, `dd`, `hygiene`, `hygienerlo`, `trustedit`, `trustlamp`,
+      `dangercheck`.
+- [ ] `tests/lib/common.ps1`: headless launch (fresh dir, `TYPEBOX_HEADLESS=1`,
+      `TB_QUIET=1`), UTF-8 log reading, assert helpers, zero-new-PID guard for
+      `cmd`/`notepad`, cleanup that only touches the test's own scratch dir and
+      its own PID.
+- [ ] `tests/suites/test-v0390.ps1` - the 35-assert wave suite (assert list in
+      `HANDOFF-2026-12-21.md` §2.5), green twice.
+- [ ] `tests/gate/gate-v0390.ps1` - gate on the **downloaded release zip bytes**
+      (token only from `$env:GH_PAT`; never embedded), including carried laws and
+      the wave suite against the downloaded exe.
+- [ ] `tests/regress/regress.ps1` - regression runner for past suites
+      (v0.17.0-v0.38.0). The old suites are lost; recreate them incrementally from
+      the contracts and the known baseline (age-pin `t_version`/`a1_version`/
+      `f3_reread` fail on newer exes by design; env v0230/v0280/v0290; "(no summary
+      line)" v0170-0220).
+- [ ] `tests/README.md` - inviolable contracts: dd-title, `[headless] dialog
+      suppressed:` (em-dash, UTF-8), `/plugdebug` prefix + full roster in log,
+      `/checkconfig` prefix + append-only tail, headless laws (`would run/send/
+      write ...`, `would drag:`), no real program launch, no killing user
+      processes, no disturbance of the user.
+- [ ] Optional: a manual `workflow_dispatch` CI job for the harness smoke; keep the
+      existing `build` workflow untouched unless needed.
+
+Acceptance: suites run headless, disturb nothing, launch no real programs, leave
+`git status` clean; all scripts are committed and documented.
+
+## Phase 2 - v0.39.0 "trust" redo (NOT shipped)
+
+- [ ] Implement in `src/main.cpp` + `src/i18n.h` per `HANDOFF-2026-12-21.md` §2:
+      - [ ] filename hygiene: `HasBidiOverride`, `NameRisk` (`bidi` / `doubleext`),
+            `ConfirmHygiene` (headless IDNO + `security: blocked hygiene <risk>: <path>`),
+            RunLine hook (skip dir / `[Security] Hygiene=0` / trusted), TimersScan skip
+            `(hidden file type - run it yourself)`;
+      - [ ] trusted folders: `[Security] Trusted=` -> `g_trustedRoots` via `RootsOf`,
+            `IsTrustedPath` (GetFullPathNameW + backslash boundary), `Anchor.trusted`,
+            lamp 0 green, Settings `PG_EXEC` checkbox `Hygiene` + `g_edTrust` edit,
+            `WriteDraftIni` + `security: trusted list saved (N roots)`;
+      - [ ] danger list refresh (`bcdedit`, `netsh`, `regini`, `reg import`,
+            `msiexec /x|/uninstall|/uninstallpackage`, `wevtutil cl|el`, token-first,
+            `echo bcdedit` benign) and `/checkconfig` tail
+            ` | trusted %d (%d missing, %d broad) | hygiene on|off` + log lines;
+      - [ ] i18n `STR_SE_HYGIENE`, `STR_SE_TRUSTED` (columns 88/89 of 90), `/help`
+            `Trust (v0.39):` line, probes (COPYDATA 39/41, WM_APP+41/+42).
+- [ ] Cross-check every probe/log line against the oracle binary
+      (`TypeBox-0.39.0-oracle.exe`); it is the behavioural reference.
+- [ ] Rebuild `tbtest` with v0.39 probes; run `test-v0390.ps1` twice -> 35/35.
+- [ ] Full regression v0.17-v0.38 on the final exe; compare with the documented
+      baseline.
+- [ ] Docs: `CHANGELOG.md` `## [0.39.0] - <date>` inserted directly after the header
+      (order 0.39 -> 0.38 -> 0.37 -> 0.36); `README.md` "Working today (v0.39.0)" +
+      Trust section + gallery row for `docs/screenshots/trust.png`; `docs/CONFIG.md`
+      `[Security]` rows `Hygiene`, `Trusted` + paragraph; `docs/ROADMAP-V1.md` v0.39
+      shipped row.
+- [ ] Composite `docs/screenshots/trust.png` (6 panels: lying name typed, anatomy
+      block log, trusted green lamp, Settings Execution, `/checkconfig` segment, probe
+      verdicts); read every panel visually.
+- [ ] Bump `VERSION` to `0.39.0`; run the full release cycle from `docs/RELEASE.md`
+      (commit/push/CI/tag/release/gate on downloaded bytes/archive/playbook row/RU
+      report).
+- [ ] Update this file, `RESEARCH_PLAN.md`, `ROADMAP-V1.md`.
+
+## Phase 3 - v0.40.0 "everyone"
+
+Roadmap row in `ROADMAP-V1.md` (v0.40.0).
+
+- [ ] **UIA provider** so NVDA/Recorder read the painted dropdown (ROADMAP #76 /
+      RI2 #184) - time-box a prototype with a real NVDA pass first; if it does not
+      fit the wave, split it honestly into v0.41 and ship the other two items.
+- [ ] **Font fallback cascade** `[Font] Cascade=` (CJK tofu fix, RI3 #217).
+- [ ] **Per-page language override** `[Language] Console=ru` (RI3 #222).
+- [ ] Same cycle: suite, regression, docs, composite shot (vision-read), release,
+      gate on downloaded bytes, archive, playbook journal row, RU report.
+
+## Phase 4 - v1.0.0 "platform"
+
+Roadmap row in `ROADMAP-V1.md` (v1.0.0).
+
+- [ ] ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0).
+- [ ] Authenticode code signing - SignPath OSS or Azure Trusted Signing (the v0.35
+      Defender `Bearfoos.A!ml` false positive is the business case; CI signs the
+      artifact, zip stays canonical). **Apply early - approval takes time.**
+- [ ] Installer story: portable zip canonical + `winget` manifest PR + optional
+      `install.ps1`.
+- [ ] Docs site pass; E2E matrix (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade
+      check); `/update` weekly-consent check; `/perf` report card green on the 4b
+      budgets; branding/release-notes polish; README comparison table gains CmdPal +
+      Raycast columns.
+
+## Known debt / small fixes (fold into the next docs wave)
+
+- [ ] `README.md` L89 still says "ships in **v0.35.0** - the current release" inside
+      the `Working today (v0.38.0)` section; fix the sentence when editing README for
+      v0.39.0.
+- [ ] `docs/ROADMAP-V1.md` §1 "Where we are" inventory still carries the 2026-11-18
+      v0.35 baseline; refresh it after v0.39.
+- [ ] Local release archive `C:\temp\opencode\TypeBox-releases` was gutted (exe-only);
+      old assets remain on GitHub Releases. Rebuild the archive layout for every new
+      release (`docs/RELEASE.md` §Archive).
+- [ ] Old machine cleanup per `HANDOFF-2026-12-21.md` §5 (after the artifacts are
+      confirmed on GitHub): temp workspace, archives, old helper exes, autostart
+      value, old installed copy, opencode DB/logs.
+- [ ] Rotate the old GitHub PAT (blocked on the owner; token migration checklist in
+      `HANDOFF-2026-12-21.md` §5).
+
+## Blocked / notes
+
+- `[!]` Exact v0.39 source diff, `test-v0390.ps1`, `gate-v0390.ps1`, `shot-v0390.ps1`,
+  docs drafts: **unrecoverable** (old `opencode.db` has no session parts for the
+  2026-11-21 dev sessions; verified 2026-12-21). Re-implement from the spec.
+- `[!]` v0.39.0 release: blocked until Phase 1 + Phase 2 are done.
+- `[!]` v0.40.0 / v1.0.0: blocked behind v0.39 redo (v0.40 UIA prototype can be
+  researched in parallel in `RESEARCH_PLAN.md`, no code on `main` until v0.39 ships).

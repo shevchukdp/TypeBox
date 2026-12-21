@@ -79,3 +79,24 @@ TypeBox.exe            # boots, loads Plugins\, writes TypeBox.log
 The log must show `plugin manifest: <name> ok`, no `FAULTED`, and
 `/plugdebug` (typed line) must list `<name> ok <hits>/<avg>ms ...`. Then
 run `tools/audit-words.ps1` - it must end with `audit-words: OK`.
+
+---
+
+## Repository development (maintainers / handoff)
+
+The contract above is for **plugin authors**. If you are developing the TypeBox
+repository itself (host, plugins, docs, releases, handoff to another machine),
+start with:
+
+1. [`docs/HANDOFF-2026-12-21.md`](docs/HANDOFF-2026-12-21.md) - current state, audit,
+   v0.39 recovery spec, transfer/cleanup checklist, ready-to-paste prompt;
+2. [`docs/TASKS.md`](docs/TASKS.md) - task checklist by phase;
+3. [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) - eternal rules and test laws;
+4. [`docs/RELEASE.md`](docs/RELEASE.md) - release cycle and gates;
+5. [`docs/RESEARCH_PLAN.md`](docs/RESEARCH_PLAN.md) - open questions and findings log;
+6. [`docs/PLAYBOOK-AI-DEV.md`](docs/PLAYBOOK-AI-DEV.md) and
+   [`docs/CROSS-MACHINE-COLLABORATION.md`](docs/CROSS-MACHINE-COLLABORATION.md) -
+   process contracts.
+
+Git is the only sync layer: if it is not committed and pushed, it does not exist for
+the other machine. Never commit tokens; use `$env:GH_PAT`.

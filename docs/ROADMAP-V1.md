@@ -9,6 +9,10 @@ Companion docs: [ROADMAP-50.md](ROADMAP-50.md) (item backlog #1–300),
 [PLAN.md](PLAN.md) (original phases), [RESEARCH-PLUGINS-2026-11-18.md](RESEARCH-PLUGINS-2026-11-18.md),
 [PLUGIN_GALLERY.md](PLUGIN_GALLERY.md), [FEATURES.md](FEATURES.md) (TypeAndRun parity).
 
+Status/tasks: [TASKS.md](TASKS.md) · rules: [PROJECT_RULES.md](PROJECT_RULES.md) · release: [RELEASE.md](RELEASE.md) ·
+research: [RESEARCH_PLAN.md](RESEARCH_PLAN.md) · playbook: [PLAYBOOK-AI-DEV.md](PLAYBOOK-AI-DEV.md) ·
+cross-machine: [CROSS-MACHINE-COLLABORATION.md](CROSS-MACHINE-COLLABORATION.md).
+
 Reading order: §1 where we are → §2 what the 2026 market says → §3 non-goals →
 §4 the release ladder v0.32→v1.0 → §5 v1.1→v1.5 → §6 plugin roster → §7 new views →
 §8 quality system → §9 risks → §10 sources.

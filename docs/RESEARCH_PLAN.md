@@ -1,0 +1,134 @@
+# TypeBox - research plan & findings log
+
+Living document: open questions, test matrix, benchmarks and an append-only findings
+log. It complements [ROADMAP-V1.md](ROADMAP-V1.md) (release ladder),
+[ROADMAP-50.md](ROADMAP-50.md) (item backlog #1-300),
+[IDEAS-RESEARCH.md](IDEAS-RESEARCH.md) / [IDEAS-RESEARCH-2.md](IDEAS-RESEARCH-2.md) /
+[IDEAS-RESEARCH-3.md](IDEAS-RESEARCH-3.md) (idea research) and
+[TASKS.md](TASKS.md) (actionable checklist).
+
+Rule: a decision that matters for the next machine/session goes into a file in the
+repository, not into chat memory.
+
+---
+
+## 1. Verified baseline (2026-12-21)
+
+| Item | Value | Evidence |
+|---|---|---|
+| Latest release | **v0.38.0** (`v0.38.0`, release id `453891258`) | GitHub API, 2026-12-21 |
+| Tag / commit | `3b73c4bffff46367367397ec5a8261ffb7245b54` (`main` @ v0.38.0) | git / API |
+| Release zip | `TypeBox-0.38.0-windows-x64.zip`, 1,957,279 B, sha256 `cf0d2b9d083ed402e0849d16eda85b8dcfe8ec43d3e44b03202828bbb172e4a7` | API digest + size match |
+| Release image | `first-run.png`, 133,767 B | API |
+| CI | `build` success on `main` and on tag `v0.38.0` (head_sha `3b73c4b`) | Actions API |
+| Roster | 19 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
+| v0.39 oracle binary | `TypeBox-0.39.0-oracle.exe` 3,572,711 B, sha256 `2ab253c280ca68eab640167eab7d3672f61dba34d115d470bc9a971625663cc9` | branch `handoff-artifacts-2026-12-21` |
+| v0.39 oracle probes | `hygiene` doubleext/bidi/trusted, `trustedit`, `trustlamp`, `dangercheck` (`danger: v39 bcd=1 nsh=1 rgim=1 msix=1 evt=1 ben=0`), `--check-i18n` exit 0 | sandbox run 2026-12-21 |
+
+Release-quality history (from the playbook journal, for calibration of the next
+gates):
+
+| Wave | Wave suite | Download-bytes gate | Zip size (B) |
+|---|---|---|---|
+| v0.35.0 | 48/48 | 16/16 | 1,917,289 |
+| v0.36.0 | 30/30 | 23/23 | 1,939,557 |
+| v0.37.0 | 25/25 | 27/27 | 1,948,003 |
+| v0.38.0 | 25/25 | 40/40 | 1,957,279 |
+| v0.39.0 | 35/35 x2 (lost suite, not released) | not run | - |
+
+## 2. Open questions - v0.39 redo
+
+- [ ] Does the re-implemented hygiene verdict order match the oracle for mixed names
+      (bidi + double extension in one token)? Use the oracle logs as ground truth;
+      document the precedence in `HANDOFF-2026-12-21.md` §2 if it differs from the
+      spec text.
+- [ ] Trusted-root edge cases to pin in the suite: trailing slash, `%ENV%` expansion,
+      lowercase/mixed case, `..\..\` escape, sibling prefix (`C:\bin` vs `C:\binx`),
+      whole-drive root (`C:\`) - `/checkconfig` counts it as broad.
+- [ ] Settings round-trip: `g_edTrust` text -> `WriteDraftIni` -> `/reread` ->
+      `g_trustedRoots` count and lamp; empty value clears the key.
+
+## 3. Open questions - v0.40.0 "everyone"
+
+### 3.1 UIA provider (ROADMAP #76 / RI2 #184)
+
+- The dropdown is a painted list (owner-drawn in `src/main.cpp`), not a real list
+  control. Goal: NVDA and Windows Narrator read the current candidate, its position
+  ("2 of 5") and selected state, and can invoke a row through UIA.
+- Candidate approaches to prototype (time-boxed, before committing to the wave):
+  1. `WM_GETOBJECT` on the main window -> `IRawElementProviderSimple` /
+     `IRawElementProviderFragmentRoot` with child fragments for the visible rows
+     (UIA provider API, `UiaCore`/`uiautomationcore` COM interfaces). Check whether
+     the project can compile against `uiautomationcore.h` in the MinGW path and in
+     CI MSVC.
+  2. MSAA bridge (`IAccessible` + `LVM_*`/`NotifyWinEvent`) as a fallback for older
+     screen readers; verify Narrator still picks it up on Win11.
+  3. Hybrid: expose the painted dropdown as a real child window with
+     `WC_LISTVIEW` in virtual mode - bigger change, needs pixel/layout parity.
+- Acceptance prototype: NVDA (and Narrator) announce the first row on dropdown open,
+  arrow keys announce the new selection, Enter selects; zero regression in
+  `dd-title` geometry and headless behavior (no provider calls under headless).
+- Decision gate: if the prototype does not fit v0.40, split UIA honestly into v0.41
+  and ship font cascade + per-page language in v0.40 (note it in ROADMAP-V1).
+
+### 3.2 Font fallback cascade (RI3 #217)
+
+- Problem: CJK/Cyrillic/emoji rows render as tofu boxes when `[Font] Face` lacks the
+  glyphs.
+- Approach: `[Font] Cascade=` (semicolon-separated face names) - for each missing
+  glyph pick the first cascade face that has it (GDI `GetGlyphIndicesW` /
+  `GetFontUnicodeRanges` or `GetTextExtentExPointW` probing), or GDI font linking
+  (`SystemLink` registry) - prefer an app-local solution (no registry writes).
+- Tests: CJK sample (e.g. `日本語`), Cyrillic, emoji, mixed string; measure row width
+  and height; verify fallback is disabled when the key is empty (old behavior exact);
+  verify no crash when a cascade face is missing.
+- Must be documented in `docs/CONFIG.md` with default and empty = off.
+
+### 3.3 Per-page language override (RI3 #222)
+
+- `[Language] Console=ru` (and other pages) override the global `[UI] Language=`.
+- Questions: precedence (per-page > `[UI] Language` > system/English default); which
+  surfaces accept an override (console page, settings pages, tray, dialogs); what
+  happens on unknown language code (fallback to `[UI] Language`, log once); INI
+  migration (optional key, no migration -> minor bump).
+- Tests: console in `ru` while settings stay `en`; unknown code falls back; empty
+  clears; existing 20-language parity untouched.
+
+## 4. Open questions - v1.0.0 "platform"
+
+- [ ] **Code signing provider**: SignPath OSS (free for OSS projects, application +
+      review queue) vs Azure Trusted Signing (paid, identity validation). Apply
+      early; record eligibility, cost, turnaround and CI integration in this file.
+- [ ] **Installer**: portable zip stays canonical; `winget` manifest PR flow
+      (`microsoft/winget-pkgs`) and optional `install.ps1`; verify `/update` against
+      a signed build.
+- [ ] **Docs site**: pick static generator / GitHub Pages; reuse `docs/*.md` without
+      duplicating truth.
+- [ ] **E2E matrix**: clean Win10/11, 96/150/200 % DPI, Win8.1 degrade check.
+- [ ] **`/perf` report card**: define the 4 budgets and measure before/after.
+
+## 5. Test matrix
+
+| Dimension | Values | Notes |
+|---|---|---|
+| OS | Windows 10 x64, Windows 11 x64 | Win8.1 degrade check only at v1.0 |
+| DPI | 100 %, 150 %, 200 % (96/144/192) | row height from `ddrow` dump, never hardcode y |
+| UI languages | en, ru (gate); all 20 via `--check-i18n` | compiled literals must survive MSVC `/utf-8` |
+| Mode | headless (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`) | all automated suites; no real program launch |
+| Plugins | 19 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
+| Network | off by default | only user-typed network commands; gate must not require network |
+
+## 6. Findings log (append-only)
+
+| Date | Wave | Finding / decision | Evidence |
+|---|---|---|---|
+| 2026-12-21 | audit | Local workspace wipe 2026-11-29 destroyed source, `.git` metadata and release archives; GitHub v0.38.0 is the source of truth. | API + filesystem audit (HANDOFF §1) |
+| 2026-12-21 | audit | `opencode.db` has no session parts for 2026-11-21 dev sessions; v0.39 source/scripts are unrecoverable. | read-only SQLite query (HANDOFF §1.2) |
+| 2026-12-21 | audit | Surviving v0.39.0 binary behaves per spec (hygiene, trust, danger, i18n) -> usable as an oracle. | sandbox run (HANDOFF §1.3) |
+| 2026-12-21 | handoff | QA stand was never tracked in git; Phase 1 moves `tests/` into the repository. | TASKS.md Phase 1 |
+
+Template for new rows:
+
+```
+| YYYY-MM-DD | vX.Y.Z | one-line finding or decision | command / log / API / screenshot |
+```
