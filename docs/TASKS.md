@@ -147,11 +147,34 @@ Roadmap row in `ROADMAP-V1.md` (v1.0.0).
 - [ ] Local release archive `C:\temp\opencode\TypeBox-releases` was gutted (exe-only);
       old assets remain on GitHub Releases. Rebuild the archive layout for every new
       release (`docs/RELEASE.md` §Archive).
-- [ ] Old machine cleanup per `HANDOFF-2026-12-21.md` §5 (after the artifacts are
-      confirmed on GitHub): temp workspace, archives, old helper exes, autostart
-      value, old installed copy, opencode DB/logs.
-- [ ] Rotate the old GitHub PAT (blocked on the owner; token migration checklist in
-      `HANDOFF-2026-12-21.md` §5).
+- [x] Old machine dev-file cleanup (2026-12-21): removed 56 items / 485.7 MB
+      (`typebox`, `typebox-handoff`, `TypeBox-releases`, `mingw`, `typeandrun`,
+      `rep*`/`i18ntest20`, 29 helper exes, empty dev dirs,
+      `C:\utils\system\typebox`, `C:\temp\TypeBox-update`); no TypeBox processes,
+      no `Run\TypeBox` value, no TypeBox files left in `C:\temp` / `C:\utils`.
+- [ ] Old machine cleanup - remaining owner-side items (old OpenCode DB/logs with
+      the old PAT, PAT rotation): see section below.
+
+## Old machine cleanup - remaining (assigned 2026-12-22)
+
+The TypeBox development files are gone from the old machine (see the done item
+above; other projects in `C:\temp\opencode` were left untouched). What remains
+cannot be done from inside a live OpenCode session and is the owner's task:
+
+- [ ] Close OpenCode on the old machine, then delete the old session store that
+      still holds the old PAT and transcripts:
+      `C:\Users\shevc\.local\share\opencode\opencode.db*`,
+      `opencode-.db*`, `log\`, `shell\`, `snapshot\`, `tool-output\`
+      (verify nothing else needs those sessions first).
+- [ ] Revoke the old GitHub PAT and issue a fresh fine-grained PAT for the new
+      machine (`shevchukdp/TypeBox`, Contents: Read and write; Metadata: Read);
+      keep it in `$env:GH_PAT` only - never in the repo, files or `.git/config`.
+- [ ] After that verify once more on the old machine: `Get-Process TypeBox` empty,
+      `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run` has no `TypeBox`,
+      `C:\temp` / `C:\utils` have no TypeBox entries.
+- [ ] Do not delete as part of this task: other projects in `C:\temp\opencode`
+      (gcal, Tempora, ...) and the owner's Obsidian vault
+      (`PLAYBOOK-AI-DEV.md` is mirrored in `docs/PLAYBOOK-AI-DEV.md`).
 
 ## Blocked / notes
 
