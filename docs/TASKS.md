@@ -75,8 +75,12 @@ cannot lose them. Contracts and probe list: `docs/HANDOFF-2026-12-21.md` §3.
       `/checkconfig` prefix + append-only tail, headless laws (`would run/send/
       write ...`, `would drag:`), no real program launch, no killing user
       processes, no disturbance of the user.
-- [ ] Optional: a manual `workflow_dispatch` CI job for the harness smoke; keep the
-      existing `build` workflow untouched unless needed.
+- [x] Optional: a manual `workflow_dispatch` CI job for the harness smoke; keep the
+      existing `build` workflow untouched unless needed. DONE 2026-12-22 as
+      `.github/workflows/qa-v0390.yml` (wave-specific: MSVC build + roster stage +
+      tbtest via cl + suite x2 + regression, headless, evidence artifact; fires on
+      push to the recovery branch and on workflow_dispatch; build.yml untouched;
+      dormant on main by design).
 
 Acceptance: suites run headless, disturb nothing, launch no real programs, leave
 `git status` clean; all scripts are committed and documented.
