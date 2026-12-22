@@ -64,16 +64,26 @@ Arguments are passed through (`cmd /c` for bat/cmd, `powershell -File` for ps1,
 **script** chip before Enter. Re-scan: `/reread` or Apply in settings
 (startup logs `scripts: N registered`).
 
-### `[Security]` — the safe Run box (TypeBox 0.16.0, danger-confirm 0.17.0, su 0.18.0)
+### `[Security]` — the safe Run box (TypeBox 0.16.0, danger-confirm 0.17.0, su 0.18.0, hygiene+trusted 0.39.0)
 | Key | Meaning | Default |
 |---|---|---|
 | `ConfirmSuspicious` | `1` = confirm before running lines that look like encoded payloads/fileless one-liners (`powershell -enc`, base64 blobs, `certutil`/`bitsadmin`/`mshta`, curl-pipe-shell, …) — the ClickFix lesson | `1` |
-| `ConfirmDanger` | `1` = confirm destructive commands (`del`/`erase`/`rd`/`format`/`diskpart`/`shutdown`/`reg delete`/`net user`/`vssadmin delete`/`cipher /w`/`rm -r`/`Remove-Item -Recurse -Force`/`dd if=`/…) — token-based, so paths like `C:\del\report.pdf` stay quiet | `1` |
+| `ConfirmDanger` | `1` = confirm destructive commands (`del`/`erase`/`rd`/`format`/`diskpart`/`shutdown`/`reg delete`/`net user`/`vssadmin delete`/`cipher /w`/`rm -r`/`Remove-Item -Recurse -Force`/`dd if=`/…; v0.39 adds `bcdedit`/`netsh`/`regini`/`reg import`/`msiexec /x`/`wevtutil cl|el`) — token-based, so paths like `C:\del\report.pdf` stay quiet | `1` |
 | `Elevate` | `1` = `su …` really requests UAC elevation (`runas`). `0` runs su-prefixed lines normally — the automation/CI switch (no interactive consent prompt) | `1` |
+| `Hygiene` | `1` = a file whose name LOOKS like a document but IS an executable (`report.pdf.exe`) or carries a right-to-left override (U+202E) stops at an anatomy warning before the shell opens it; scheduled timers with such names are skipped at fire time. `0` disables the warning everywhere | `1` |
+| `Trusted` | semicolon-separated folder roots whose files skip the hygiene warning and burn the GREEN lamp in the traffic-light preview (Settings > Execution carries the same field). Strict boundary math: no `..\..\` escapes, no sibling look-alikes (`C:\bin` vs `C:\binx`); empty clears the list | (empty) |
 
 Both tripwires cover the shell catch-all, script arguments **and** alias expansions
 (an alias that expands to `del …` is just as dangerous). Answer **No** and nothing
 runs; every decision is logged (`security: blocked/confirmed … command`).
+
+The v0.39 hygiene gate is the third tripwire: it fires in the file branch of
+RunLine (never for directories, never for trusted paths, never with
+`Hygiene=0`), in `TimersScan` (`skipped #N: ... (hidden file type - run it
+yourself)`) and its verdicts are loggable headless (`security: blocked/confirmed
+hygiene <risk>: <path>`). `[Security] Trusted=` roots are audited by
+`/checkconfig` (`trusted N (M missing, B broad) | hygiene on|off`, plus a line
+per dead folder and per whole-drive root such as `C:`).
 
 ### `su` — run as administrator (TypeBox 0.18.0)
 

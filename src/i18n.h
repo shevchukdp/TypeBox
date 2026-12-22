@@ -116,6 +116,9 @@ enum StrId {
     // onboarding welcome + tour, settings search, three new [Show] switches.
     STR_OB_WELCOME, STR_OB_TOUR, STR_SET_SEARCH,
     STR_AP_FOLLOWFOCUS, STR_AP_AUTOHIDEFOCUS, STR_AP_DWMTINT,
+    // v0.39 "trust" wave (side table columns 88-89, EN+RU compiled):
+    // filename hygiene checkbox + trusted folders edit (RI3 #282/#283).
+    STR_SE_HYGIENE, STR_SE_TRUSTED,
     STR_LAST
 };
 
@@ -1124,7 +1127,7 @@ static const wchar_t* const kThItems[LANG_COUNT][9] = {
 // v0.23 pos + stayawake answers.
 // Columns == STR_EX_SCRIPTS .. STR_AW_BADMIN (update tail compiled EN+RU;
 // the other packs stop at column 8 and fall back to English, as before).
-static const wchar_t* const kExItems[LANG_COUNT][88] = {
+static const wchar_t* const kExItems[LANG_COUNT][90] = {
 /* en */ { L"Scripts\\ folder = commands", L"Confirm suspicious commands before running", L"script",
            L"Confirm dangerous commands (delete/format/shutdown)", L"Frecency ranking (most used goes first)",
            L"admin", L"su <command> - run it as administrator (UAC). Also: /su, sudo.",
@@ -1195,7 +1198,10 @@ static const wchar_t* const kExItems[LANG_COUNT][88] = {
                 L"Search settings...",
                 L"Summon on the focused monitor",
                 L"Auto-hide only when unfocused",
-                L"Tint title bar and border (theme)" },
+                L"Tint title bar and border (theme)",
+                // v0.39 trust wave (columns 88-89)
+                L"Warn about hidden file types (double extension, bidi)",
+                L"Trusted folders (paths separated by ';'):" },
 /* ru */ { L"Папка Scripts\\ — команды", L"Подтверждать подозрительные команды", L"скрипт",
            L"Подтверждать опасные команды (удаление/format/shutdown)", L"Ранжирование по частоте (чаще используемые — выше)",
            L"админ", L"su <команда> — запустить от администратора (UAC). Также /su и sudo.",
@@ -1266,7 +1272,10 @@ static const wchar_t* const kExItems[LANG_COUNT][88] = {
                 L"Поиск настроек...",
                 L"Появляться на активном мониторе",
                 L"Скрывать по бездействию, только без фокуса",
-                L"Тонировать заголовок и рамку (тема)" },
+                L"Тонировать заголовок и рамку (тема)",
+                // v0.39 trust wave (columns 88-89)
+                L"Предупреждать о скрытых типах файлов (двойное расширение, bidi)",
+                L"Доверенные папки (пути через ';'):" },
 /* uk */ { L"Тека Scripts\\ — команди", L"Підтверджувати підозрілі команди", L"скрипт",
            L"Підтверджувати небезпечні команди (видалення/format/shutdown)", L"Ранжування за частотою (найуживаніші — вище)",
            L"адмін", L"su <команда> — запустити від адміністратора (UAC). Також /su та sudo.",
@@ -1438,7 +1447,7 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_AP_DWMTINT) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_SE_TRUSTED) {
         const wchar_t* x = kExItems[g_langIdx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail

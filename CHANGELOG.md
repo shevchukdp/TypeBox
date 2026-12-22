@@ -3,6 +3,37 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.39.0] - 2026-12-22
+
+### Lying file names get an anatomy warning, trusted folders earn a green light
+
+![trust](docs/screenshots/trust.png)
+
+- **Filename hygiene** (RI3 #282) - a file whose name LOOKS like a document but IS an
+  executable (`report.pdf.exe`, `invoice.doc.scr`) now stops at an anatomy warning before
+  the shell opens it: the dialog shows the real path, explains that the LAST extension is
+  the one Windows obeys, and asks YES/NO. Right-to-left override names (U+202E and friends,
+  the trick that renders `gpj.exe` as something else) are caught by the same gate. Directories,
+  `[Security] Hygiene=0` and trusted folders skip the warning; scheduled timers with a
+  lying name are skipped at fire time with `skipped #N: ... (hidden file type - run it
+  yourself)`. Headless test mode never pops a dialog - the log answers
+  `security: blocked hygiene <risk>: <path>`.
+- **Trusted folders** (RI3 #283) - `[Security] Trusted=` takes a semicolon-separated list
+  of roots (Settings > Execution has the same field). Files inside a trusted root burn the
+  GREEN lamp in the traffic-light preview instead of amber, and the hygiene warning stays
+  quiet for them. Boundary math is strict: `GetFullPathName` + boundary backslash - no
+  `..\..\` escapes, no sibling look-alikes (`C:\bin` vs `C:\binx`). `/checkconfig` now
+  audits the list: `trusted N (M missing, B broad)` plus a line per dead folder and per
+  whole-drive root.
+- **Danger list refresh** - `bcdedit`, `netsh`, `regini`, `reg import`,
+  `msiexec /x|/uninstall`, `wevtutil cl|el` join the confirm-before-run list; benign
+  look-alikes (`echo bcdedit`) stay untouched.
+- **`/help` and probes** - the help text grows a `Trust (v0.39)` line; the test harness
+  gains `hygiene`/`hygienerlo`/`trustedit`/`trustlamp`/`dangercheck` probes (COPYDATA 39/41,
+  WM_APP 41/42) so the whole trust surface is assertable headless.
+- **QA stand rebuilt** - `tests/` (harness + wave suite + gate + regression) is back in
+  git after the 2026-11-29 workspace wipe; see `tests/README.md`.
+
 ## [0.38.0] - 2026-11-21
 
 ### First run, find settings - the empty folder greets you, and Settings learns to search

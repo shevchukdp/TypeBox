@@ -43,28 +43,34 @@ The old harness and all suites lived in `C:\temp\opencode` and were never tracke
 git; they are gone. Rebuild them **inside the repo** so the next machine transfer
 cannot lose them. Contracts and probe list: `docs/HANDOFF-2026-12-21.md` §3.
 
-- [ ] `tests/harness/tbtest.c` + build note: probes 31-35 (v0.28-37), 36
+- [x] `tests/harness/tbtest.c` + build note (build note in `tests/README.md` +
+      file header): probes 31-35 (v0.28-37), 36
       `obstate`/`obconfetti`, 37 open settings, 39 `followlog`, 40 `dwmtint`,
       41 `trustlamp`, 42 `dangercheck`; COPYDATA dwData 38 `setsearch`, 39 `hygiene`,
       41 `trustedit`; commands `okclick`, `settextid`, `dragmove`, `ddrows`,
       `setsearch`, `mainkey`, `setmainhex`, `hotkey`, `visible`, `maintext`,
       `dropfiles`, `dd`, `hygiene`, `hygienerlo`, `trustedit`, `trustlamp`,
-      `dangercheck`.
-- [ ] `tests/lib/common.ps1`: headless launch (fresh dir, `TYPEBOX_HEADLESS=1`,
+      `dangercheck` (+ support: `setfg`, `settings`, `ctx`, `ddmove`, `dragrow`,
+      `dragself`, `dragmove`, `clickrow`, `setmain`, `mainhome`, `mainkey`,
+      `killlast`, `dpichg`, `fontinfo`, `rect`). Restored from the surviving
+      `tbtest.exe` reference string-for-string; MinGW build clean (`-Wall -Wextra`).
+- [x] `tests/lib/common.ps1`: headless launch (fresh dir, `TYPEBOX_HEADLESS=1`,
       `TB_QUIET=1`), UTF-8 log reading, assert helpers, zero-new-PID guard for
       `cmd`/`notepad`, cleanup that only touches the test's own scratch dir and
       its own PID.
-- [ ] `tests/suites/test-v0390.ps1` - the 35-assert wave suite (assert list in
-      `HANDOFF-2026-12-21.md` §2.5), green twice.
-- [ ] `tests/gate/gate-v0390.ps1` - gate on the **downloaded release zip bytes**
+- [~] `tests/suites/test-v0390.ps1` - the 35-assert wave suite (assert list in
+      `HANDOFF-2026-12-21.md` §2.5) - WRITTEN, needs two green runs on a
+      Windows box (no Windows runtime on the recovery machine).
+- [x] `tests/gate/gate-v0390.ps1` - gate on the **downloaded release zip bytes**
       (token only from `$env:GH_PAT`; never embedded), including carried laws and
-      the wave suite against the downloaded exe.
-- [ ] `tests/regress/regress.ps1` - regression runner for past suites
-      (v0.17.0-v0.38.0). The old suites are lost; recreate them incrementally from
-      the contracts and the known baseline (age-pin `t_version`/`a1_version`/
+      the wave suite against the downloaded exe - WRITTEN, runs at release time.
+- [x] `tests/regress/regress.ps1` - regression runner for past suites
+      (v0.17.0-v0.38.0). The old suites are lost; the script re-runs the
+      INVARIABLE CONTRACTS they protected and prints the documented baseline of
+      the lost suites as INFO (age-pin `t_version`/`a1_version`/
       `f3_reread` fail on newer exes by design; env v0230/v0280/v0290; "(no summary
-      line)" v0170-0220).
-- [ ] `tests/README.md` - inviolable contracts: dd-title, `[headless] dialog
+      line)" v0170-0220) - it does not pretend to re-run lost literals.
+- [x] `tests/README.md` - inviolable contracts: dd-title, `[headless] dialog
       suppressed:` (em-dash, UTF-8), `/plugdebug` prefix + full roster in log,
       `/checkconfig` prefix + append-only tail, headless laws (`would run/send/
       write ...`, `would drag:`), no real program launch, no killing user
@@ -75,40 +81,41 @@ cannot lose them. Contracts and probe list: `docs/HANDOFF-2026-12-21.md` §3.
 Acceptance: suites run headless, disturb nothing, launch no real programs, leave
 `git status` clean; all scripts are committed and documented.
 
-## Phase 2 - v0.39.0 "trust" redo (NOT shipped)
+## Phase 2 - v0.39.0 "trust" redo (recovered 2026-12-22)
 
-- [ ] Implement in `src/main.cpp` + `src/i18n.h` per `HANDOFF-2026-12-21.md` §2:
-      - [ ] filename hygiene: `HasBidiOverride`, `NameRisk` (`bidi` / `doubleext`),
+- [x] Implement in `src/main.cpp` + `src/i18n.h` per `HANDOFF-2026-12-21.md` §2:
+      - [x] filename hygiene: `HasBidiOverride`, `NameRisk` (`bidi` / `doubleext`),
             `ConfirmHygiene` (headless IDNO + `security: blocked hygiene <risk>: <path>`),
             RunLine hook (skip dir / `[Security] Hygiene=0` / trusted), TimersScan skip
             `(hidden file type - run it yourself)`;
-      - [ ] trusted folders: `[Security] Trusted=` -> `g_trustedRoots` via `RootsOf`,
+      - [x] trusted folders: `[Security] Trusted=` -> `g_trustedRoots` via `RootsOf`,
             `IsTrustedPath` (GetFullPathNameW + backslash boundary), `Anchor.trusted`,
             lamp 0 green, Settings `PG_EXEC` checkbox `Hygiene` + `g_edTrust` edit,
             `WriteDraftIni` + `security: trusted list saved (N roots)`;
-      - [ ] danger list refresh (`bcdedit`, `netsh`, `regini`, `reg import`,
+      - [x] danger list refresh (`bcdedit`, `netsh`, `regini`, `reg import`,
             `msiexec /x|/uninstall|/uninstallpackage`, `wevtutil cl|el`, token-first,
             `echo bcdedit` benign) and `/checkconfig` tail
             ` | trusted %d (%d missing, %d broad) | hygiene on|off` + log lines;
-      - [ ] i18n `STR_SE_HYGIENE`, `STR_SE_TRUSTED` (columns 88/89 of 90), `/help`
+      - [x] i18n `STR_SE_HYGIENE`, `STR_SE_TRUSTED` (columns 88/89 of 90), `/help`
             `Trust (v0.39):` line, probes (COPYDATA 39/41, WM_APP+41/+42).
-- [ ] Cross-check every probe/log line against the oracle binary
+- [x] Cross-check every probe/log line against the oracle binary
       (`TypeBox-0.39.0-oracle.exe`); it is the behavioural reference.
-- [ ] Rebuild `tbtest` with v0.39 probes; run `test-v0390.ps1` twice -> 35/35.
-- [ ] Full regression v0.17-v0.38 on the final exe; compare with the documented
-      baseline.
-- [ ] Docs: `CHANGELOG.md` `## [0.39.0] - <date>` inserted directly after the header
+- [~] Rebuild `tbtest` with v0.39 probes; run `test-v0390.ps1` twice -> 35/35.
+      Harness rebuilt (clean MinGW build); the two runs need a Windows box.
+- [~] Full regression v0.17-v0.38 on the final exe; compare with the documented
+      baseline - `tests/regress/regress.ps1` written; run on a Windows box.
+- [x] Docs: `CHANGELOG.md` `## [0.39.0] - <date>` inserted directly after the header
       (order 0.39 -> 0.38 -> 0.37 -> 0.36); `README.md` "Working today (v0.39.0)" +
       Trust section + gallery row for `docs/screenshots/trust.png`; `docs/CONFIG.md`
       `[Security]` rows `Hygiene`, `Trusted` + paragraph; `docs/ROADMAP-V1.md` v0.39
       shipped row.
 - [ ] Composite `docs/screenshots/trust.png` (6 panels: lying name typed, anatomy
       block log, trusted green lamp, Settings Execution, `/checkconfig` segment, probe
-      verdicts); read every panel visually.
-- [ ] Bump `VERSION` to `0.39.0`; run the full release cycle from `docs/RELEASE.md`
-      (commit/push/CI/tag/release/gate on downloaded bytes/archive/playbook row/RU
-      report).
-- [ ] Update this file, `RESEARCH_PLAN.md`, `ROADMAP-V1.md`.
+      verdicts); read every panel visually - needs a Windows box (PrintWindow).
+- [~] Bump `VERSION` to `0.39.0` (done); run the full release cycle from
+      `docs/RELEASE.md` (commit/push/CI/tag/release/gate on downloaded bytes/archive/
+      playbook row/RU report) - pending `GH_PAT` + Windows box.
+- [x] Update this file, `RESEARCH_PLAN.md`, `ROADMAP-V1.md`.
 
 ## Phase 3 - v0.40.0 "everyone"
 
@@ -181,6 +188,8 @@ cannot be done from inside a live OpenCode session and is the owner's task:
 - `[!]` Exact v0.39 source diff, `test-v0390.ps1`, `gate-v0390.ps1`, `shot-v0390.ps1`,
   docs drafts: **unrecoverable** (old `opencode.db` has no session parts for the
   2026-11-21 dev sessions; verified 2026-12-21). Re-implement from the spec.
-- `[!]` v0.39.0 release: blocked until Phase 1 + Phase 2 are done.
+- `[!]` v0.39.0 release: code + docs + QA stand are done (2026-12-22); remaining
+  gates need a Windows box (suite x2, regression, `trust.png`, release-bytes
+  gate) and `GH_PAT` for push/PR/tag/release.
 - `[!]` v0.40.0 / v1.0.0: blocked behind v0.39 redo (v0.40 UIA prototype can be
   researched in parallel in `RESEARCH_PLAN.md`, no code on `main` until v0.39 ships).

@@ -101,6 +101,8 @@ struct Settings {
     bool confirmSuspicious = true;   // [Security] ConfirmSuspicious: safe Run box (v0.16)
     bool confirmDanger = true;       // [Security] ConfirmDanger: destructive commands (v0.17)
     bool elevate = true;             // [Security] Elevate: su actually uses runas (v0.18)
+    bool hygiene = true;             // [Security] Hygiene: hidden file type anatomy warning (v0.39)
+    std::wstring trusted;            // [Security] Trusted: ';'-separated trusted roots (v0.39)
     bool frecency = true;            // [Type] FrecencyRanking: most-used wins ties (v0.17)
     // [Update] (v0.20): /update release check + install helper. Offline-first:
     // network only when the user typed /update, or with explicit CheckOnStart.
@@ -493,6 +495,15 @@ static bool LooksDangerous(const std::wstring& line) {
         (s.find(L"-recurse") != std::wstring::npos || s.find(L"-r ") != std::wstring::npos) &&
         (s.find(L"-force") != std::wstring::npos || s.find(L"-f ") != std::wstring::npos))
         return true;
+    // v0.39 "trust" wave: the list grew teeth. Boot-config wipers, firewall
+    // and state edits, registry import, silent uninstalls, log wiping. Token
+    // first word only, so `echo bcdedit` stays benign.
+    if (t0 == L"bcdedit" || t0 == L"netsh" || t0 == L"regini") return true;
+    if (t0 == L"reg" && tok.size() > 1 && tok[1] == L"import") return true;
+    if ((t0 == L"msiexec" || t0 == L"msiexec.exe") &&
+        (has(L"/x") || has(L"/uninstall") || has(L"/uninstallpackage"))) return true;
+    if (t0 == L"wevtutil" && tok.size() > 1 && (tok[1] == L"cl" || tok[1] == L"el"))
+        return true;
     return false;
 }
 // Shared YESNO for both security tripwires. true = user allowed, false = blocked.
@@ -506,6 +517,79 @@ static bool ConfirmDangerLine(const std::wstring& what, HWND owner) {
         return false;
     }
     LogInfo(L"security: confirmed dangerous command");
+    return true;
+}
+
+// ---------------------------------------------------------------- v0.39 hygiene
+//
+// A filename can lie about its type: `report.pdf.exe` reads as a document but
+// Windows obeys the LAST extension, and a U+202E right-to-left override makes
+// the displayed name a mirror of the real characters. NameRisk names the lie;
+// ConfirmHygiene shows the anatomy before the shell ever sees the file.
+static bool HasBidiOverride(const std::wstring& s) {
+    for (wchar_t c : s)
+        if (c == 0x202A || c == 0x202B || c == 0x202D || c == 0x202E) return true;
+    return false;
+}
+
+// "" = clean, "bidi" = hidden RTL override, "doubleext" = exec behind a doc
+// extension. Token-wise (space/tab separated, like LooksDangerous), quotes
+// stripped, basename only, case-insensitive.
+static std::wstring NameRisk(const std::wstring& line) {
+    if (HasBidiOverride(line)) return L"bidi";
+    static const wchar_t* const kExec[] = {
+        L".exe", L".scr", L".pif", L".com", L".bat", L".cmd", L".vbs", L".vbe",
+        L".js", L".jse", L".wsf" };
+    static const wchar_t* const kDoc[] = {
+        L".pdf", L".doc", L".docx", L".xls", L".xlsx", L".ppt", L".pptx",
+        L".txt", L".rtf", L".csv", L".jpg", L".jpeg", L".png", L".gif",
+        L".bmp", L".mp3", L".mp4", L".htm", L".html" };
+    auto endsWith = [](const std::wstring& s, const wchar_t* suf) {
+        size_t n = wcslen(suf);
+        return s.size() > n && _wcsicmp(s.c_str() + s.size() - n, suf) == 0; };
+    auto check = [&](const std::wstring& raw) -> bool {
+        std::wstring t = raw;
+        if (!t.empty() && t.front() == L'"') t.erase(0, 1);
+        if (!t.empty() && t.back()  == L'"') t.pop_back();
+        size_t slash = t.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) t = t.substr(slash + 1);
+        t = Lower(t);
+        if (t.empty()) return false;
+        for (auto e : kExec)
+            if (endsWith(t, e)) {
+                std::wstring stem = t.substr(0, t.size() - wcslen(e));
+                for (auto d : kDoc)
+                    if (endsWith(stem, d)) return true;
+                return false;
+            }
+        return false;
+    };
+    std::wstring cur;
+    for (wchar_t ch : line) {
+        if (ch == L' ' || ch == L'\t') {
+            if (!cur.empty()) { if (check(cur)) return L"doubleext"; cur.clear(); }
+        } else cur += ch;
+    }
+    if (!cur.empty() && check(cur)) return L"doubleext";
+    return L"";
+}
+
+// Shared YESNO for the hygiene gate. true = user allowed, false = blocked.
+static bool ConfirmHygiene(const std::wstring& risk, const std::wstring& path, HWND owner) {
+    const wchar_t* detail =
+        risk == L"bidi"
+            ? L"The name carries a right-to-left override: what you SEE is not what\n"
+              L"runs - it renders as the mirror of its real characters."
+            : L"The last extension is the one Windows obeys - this name LOOKS like a\n"
+              L"document but its real type is executable.";
+    std::wstring msg = std::wstring(L"TypeBox \u2014 hidden file type\n\n") + path +
+                       L"\n\n" + detail + L"\n\nRun it anyway?";
+    if (TbMessageBox(owner, msg.c_str(), L"TypeBox",
+                     MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+        LogInfo(L"security: blocked hygiene " + risk + L": " + path);
+        return false;
+    }
+    LogInfo(L"security: confirmed hygiene " + risk + L": " + path);
     return true;
 }
 
@@ -556,6 +640,46 @@ static std::wstring ExpandEnv(const std::wstring& s) {
         out += s[i++];
     }
     return out;
+}
+
+// ---------------------------------------------------------------- v0.39 trust
+//
+// [Security] Trusted= is a ';'-separated list of folders the user vouches for.
+// A path under one of them burns the green lamp and skips the hygiene gate.
+// Roots are expanded, trimmed, lowercased and de-slashed once; IsTrustedPath
+// normalizes the candidate with GetFullPathNameW (so ..\..\ escapes land
+// outside) and then demands a real backslash boundary - C:\bin never trusts
+// the sibling C:\binx.
+static std::vector<std::wstring> g_trustedRoots;
+
+static std::vector<std::wstring> RootsOf(const std::wstring& list) {
+    std::vector<std::wstring> roots;
+    size_t pos = 0;
+    while (true) {
+        size_t sc = list.find(L';', pos);
+        std::wstring piece = sc == std::wstring::npos
+            ? list.substr(pos) : list.substr(pos, sc - pos);
+        std::wstring r = Lower(Trim(ExpandEnv(piece)));
+        while (!r.empty() && (r.back() == L'\\' || r.back() == L'/')) r.pop_back();
+        if (!r.empty()) roots.push_back(r);
+        if (sc == std::wstring::npos) break;
+        pos = sc + 1;
+    }
+    return roots;
+}
+
+static bool IsTrustedPath(const std::wstring& path) {
+    if (g_trustedRoots.empty()) return false;
+    wchar_t buf[4000] = {};
+    DWORD n = GetFullPathNameW(path.c_str(), 4000, buf, nullptr);
+    if (n == 0 || n >= 4000) return false;
+    std::wstring p = Lower(std::wstring(buf, n));
+    while (!p.empty() && (p.back() == L'\\' || p.back() == L'/')) p.pop_back();
+    for (auto& r : g_trustedRoots) {
+        if (p == r) return true;
+        if (p.size() > r.size() && p[r.size()] == L'\\') return true;
+    }
+    return false;
 }
 
 // Replace %s and %1..%n with words of the typed remainder (TypeAndRun semantics).
@@ -802,6 +926,9 @@ static void LoadSettings() {
     g_set.confirmSuspicious = ReadIniBool(L"Security", L"ConfirmSuspicious", true);
     g_set.confirmDanger     = ReadIniBool(L"Security", L"ConfirmDanger", true);
     g_set.elevate             = ReadIniBool(L"Security", L"Elevate", true);
+    g_set.hygiene             = ReadIniBool(L"Security", L"Hygiene", true);    // v0.39
+    g_set.trusted             = ReadIniStr(L"Security", L"Trusted", L"");      // v0.39
+    g_trustedRoots            = RootsOf(g_set.trusted);
     g_set.frecency          = ReadIniBool(L"Type", L"FrecencyRanking", true);
     g_set.execPlugins  = ReadIniBool(L"Exec", L"Plugins",  true);
 
@@ -2155,6 +2282,10 @@ static void TimersScan(HWND mainWnd) {
             TrayNotify(mainWnd, L"skipped " + tag + L" (dangerous - run it yourself)");
             continue;
         }
+        if (g_set.hygiene && !NameRisk(fire.cmd).empty()) {   // v0.39: no lying names at 03:00
+            TrayNotify(mainWnd, L"skipped " + tag + L" (hidden file type - run it yourself)");
+            continue;
+        }
         if (g_headless) {                 // dry-run contract - nothing executes here
             LogInfo(L"scheduled: [headless] would run " + tag);
             continue;
@@ -2657,6 +2788,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             L"Dashboards (v0.35): /stats | /plugdebug | /export history <f.csv> [redact] | /import history <f.csv>\n"
             L"Plugin DX (v0.36): /reload <plugin> hot-reloads one dll | declare words in Plugins\\<name>.tbplugin.json\n"
             L"First run (v0.38): /welcome replays the tour | Settings has a search box | [Show] FollowFocus and DwmTint\n"
+            L"Trust (v0.39): hidden file types get an anatomy warning | [Security] Trusted= folders burn the green lamp | danger list refreshed\n"
             L"Favorites (v0.35): Ctrl+S stars the selected row - type \"favs \" to filter them; autostart on|off|status\n"
             L"Plugin utilities: ts (epoch/ISO converter, ts clip) | slug text [snake|pascal] | sha256 <file> | sha256 /verify SHA256SUMS | cpu ram batt disk sys | clip type <n> | clip ring\n"
             L"/settings opens the settings dialog, /config opens its alias editor.";
@@ -2746,12 +2878,26 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                     (best.empty() ? L"" : L" - maybe " + best));
             if (fixes.size() < 600) fixes += (fixes.empty() ? L"" : L"  |  ") + line;
         }
-        wchar_t head[256];
+        // v0.39: audit the trusted list - dead folders and whole-drive roots.
+        int trMissing = 0, trBroad = 0;
+        for (auto& r : g_trustedRoots) {
+            if (GetFileAttributesW(r.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                ++trMissing;
+                LogInfo(L"checkconfig: trusted path missing: " + r);
+            }
+            if (r.size() >= 2 && r.size() <= 3 && r[1] == L':') {
+                ++trBroad;
+                LogInfo(L"checkconfig: trusted root is a whole drive: " + r);
+            }
+        }
+        wchar_t head[320];
         wsprintfW(head,
-            L"checkconfig: ini %s | aliases %d (%d dead, %d dup) | sys %d | ignores %d | history %d | hotkey %s",
+            L"checkconfig: ini %s | aliases %d (%d dead, %d dup) | sys %d | ignores %d | history %d | hotkey %s | trusted %d (%d missing, %d broad) | hygiene %s",
             iniOk ? L"found" : L"MISSING", (int)g_aliases.size(), dead, dup,
             (int)g_sysAliases.size(), (int)g_ignores.size(), (int)g_history.size(),
-            g_hotkey.key ? L"yes" : L"no");
+            g_hotkey.key ? L"yes" : L"no",
+            (int)g_trustedRoots.size(), trMissing, trBroad,
+            g_set.hygiene ? L"on" : L"off");
         std::wstring report = head;
         if (!fixes.empty()) report += L"  |  " + fixes;
         if (g_edit) {
@@ -3541,6 +3687,13 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
         DWORD attr = GetFileAttributesW(expanded.c_str());
         if (attr != INVALID_FILE_ATTRIBUTES) {
             bool dir = (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            // v0.39: a lying filename gets its anatomy shown before the shell.
+            if (g_set.hygiene && !dir) {
+                std::wstring risk = NameRisk(expanded);
+                if (!risk.empty() && !IsTrustedPath(expanded) &&
+                    !ConfirmHygiene(risk, expanded, mainWnd))
+                    return EXC_NONE;
+            }
             ShellExecuteW(mainWnd, g_elevateNext ? L"runas" : L"open",
                           expanded.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             PlayTypeSound(dir ? 6 : 5);
@@ -3671,7 +3824,7 @@ static const wchar_t* const kInternalCmds[] = {
     L"/show", L"/stats", L"/sys", L"/tabs", L"/timers", L"/unload", L"/undo", L"/update",
     L"/welcome" };
 
-struct Anchor { int lamp = -1; int labelId = -1; };   // -1 = lights off
+struct Anchor { int lamp = -1; int labelId = -1; bool trusted = false; };   // -1 = lights off
 static Anchor g_anchor;
 
 static Anchor ClassifyAnchor(const std::wstring& lineRaw) {
@@ -3725,8 +3878,14 @@ static Anchor ClassifyAnchor(const std::wstring& lineRaw) {
     if (g_set.execFiles) {
         DWORD attr = GetFileAttributesW(expanded.c_str());
         if (attr != INVALID_FILE_ATTRIBUTES) {
-            a.lamp = 1;
             a.labelId = (attr & FILE_ATTRIBUTE_DIRECTORY) ? STR_SO_FOLDER : STR_SO_FILE;
+            // v0.39: a trusted root (hygiene on) burns the green lamp, not amber.
+            if (g_set.hygiene && IsTrustedPath(expanded)) {
+                a.lamp = 0;
+                a.trusted = true;
+            } else {
+                a.lamp = 1;
+            }
             return a;
         }
     }
@@ -5941,6 +6100,7 @@ static int  g_seSel = -1;
 
 // controls that need direct access
 static HWND g_hkEdit = nullptr, g_hkLabel = nullptr, g_hkVk = nullptr;
+static HWND g_edTrust = nullptr;              // v0.39: [Security] Trusted= edit (PG_EXEC)
 static HWND g_alLb = nullptr, g_alName = nullptr, g_alAction = nullptr,
       g_alDir = nullptr, g_alState = nullptr, g_fontPreview = nullptr;
 static HWND g_plLb = nullptr, g_plLoadChk = nullptr, g_plHistChk = nullptr,
@@ -7209,7 +7369,15 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     CkB(g_setPage[PG_EXEC], L(STR_EX_SCRIPTS),    16, y, &Settings::execScripts); y += 26;
     CkB(g_setPage[PG_EXEC], L(STR_SE_SUSPICIOUS), 16, y, &Settings::confirmSuspicious); y += 26;
     CkB(g_setPage[PG_EXEC], L(STR_SE_DANGER),     16, y, &Settings::confirmDanger);   y += 26;
-    CkB(g_setPage[PG_EXEC], L(STR_SE_ELEVATE),    16, y, &Settings::elevate);
+    CkB(g_setPage[PG_EXEC], L(STR_SE_ELEVATE),    16, y, &Settings::elevate);         y += 26;
+    CkB(g_setPage[PG_EXEC], L(STR_SE_HYGIENE),    16, y, &Settings::hygiene);         y += 26;
+    MkLabel(g_setPage[PG_EXEC], L(STR_SE_TRUSTED), 16, y + 2, 420); y += 22;
+    {
+        HWND et = MkEdit(g_setPage[PG_EXEC], L"", 16, y, 420);   // v0.39: [Security] Trusted=
+        g_edTrust = et;
+        Bind([et]{ SetWindowTextW(et, g_draft.trusted.c_str()); },
+             [et]{ g_draft.trusted = Trim(GetText(et)); });
+    }
 
     // --- EasyType
     y = 12;
@@ -7583,6 +7751,10 @@ static void WriteDraftIni() {
     WB(L"Security", L"ConfirmSuspicious", s.confirmSuspicious);
     WB(L"Security", L"ConfirmDanger",     s.confirmDanger);
     WB(L"Security", L"Elevate",           s.elevate);
+    WB(L"Security", L"Hygiene",           s.hygiene);          // v0.39
+    WS_(L"Security", L"Trusted",          s.trusted);          // v0.39 (empty clears)
+    LogInfo(L"security: trusted list saved (" +
+            std::to_wstring((long long)RootsOf(s.trusted).size()) + L" roots)");
     WB(L"Exec", L"Plugins",  s.execPlugins);
 
     // [Update] (v0.20): survives settings saves; official API written as empty.
@@ -8298,6 +8470,25 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                 L" tint=" + (g_set.dwmTint ? L"1" : L"0"));
         return 0;
     }
+    case WM_APP + 41: {
+        // v0.39 harness: the trust lamp state (roots count + anchor verdict)
+        const wchar_t* st = g_anchor.trusted ? L"trusted"
+                         : (g_anchor.lamp < 0 ? L"off" : L"other");
+        LogInfo(L"trust: roots=" + std::to_wstring((long long)g_trustedRoots.size()) +
+                L" anchor=" + st);
+        return 0;
+    }
+    case WM_APP + 42: {
+        // v0.39 harness: the refreshed danger list, six verdicts in one line
+        auto dv = [](const wchar_t* s) { return LooksDangerous(s) ? L"1" : L"0"; };
+        LogInfo(std::wstring(L"danger: v39 bcd=") + dv(L"bcdedit /set {current} safeboot minimal") +
+                L" nsh=" + dv(L"netsh firewall set opmode disable") +
+                L" rgim=" + dv(L"reg import C:\\evil.reg") +
+                L" msix=" + dv(L"msiexec /x broken.msi") +
+                L" evt=" + dv(L"wevtutil cl System") +
+                L" ben=" + dv(L"echo bcdedit"));
+        return 0;
+    }
     case WM_SIZE: {
         // keep the edit centered in the space ABOVE the 20px status strip;
         // height follows the font (UX A4: a fixed 24 clipped the 18pt glyphs)
@@ -8569,6 +8760,26 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                         L" pages (top=" + (g_pageMap.empty() ? std::wstring(L"-")
                                                              : std::wstring(L(kPageStr[g_pageMap[0]]))) + L")");
             } else LogInfo(L"setsearch: no box");
+            return TRUE;
+        }
+        if (cds && cds->dwData == 39) {          // v0.39 harness: hygiene verdict probe
+            std::wstring name((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
+            while (!name.empty() && name.back() == L'\0') name.pop_back();
+            std::wstring risk = NameRisk(name);
+            bool trusted = IsTrustedPath(name);
+            std::wstring shown = name.size() > 60 ? name.substr(0, 60) : name;
+            LogInfo(L"hygiene: risk=" + (risk.empty() ? std::wstring(L"none") : risk) +
+                    L" trusted=" + (trusted ? L"yes" : L"no") + L" name=" + shown);
+            return TRUE;
+        }
+        if (cds && cds->dwData == 41) {          // v0.39 harness: Settings Trusted edit probe
+            std::wstring t((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
+            while (!t.empty() && t.back() == L'\0') t.pop_back();
+            if (!g_setWnd) OpenSettings(hWnd, PG_EXEC);
+            if (g_edTrust) {
+                SetWindowTextW(g_edTrust, t.c_str());
+                LogInfo(L"trustedit: set " + std::to_wstring((long long)t.size()) + L" chars");
+            } else LogInfo(L"trustedit: no box");
             return TRUE;
         }
         if (cds && cds->cbData >= sizeof(wchar_t)) {

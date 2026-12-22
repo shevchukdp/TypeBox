@@ -70,6 +70,10 @@
 |---|
 | ![firstrun](docs/screenshots/first-run.png) |
 
+| lying file names get an anatomy warning, trusted folders burn a green lamp — the v0.39 trust wave |
+|---|
+| ![trust](docs/screenshots/trust.png) |
+
 ## Why TypeBox
 
 | | **TypeBox** | TypeAndRun | PowerToys Run | Flow Launcher |
@@ -84,9 +88,29 @@
 
 TypeBox keeps the soul of TypeAndRun (aliases, `%s`, `%TYPEBOXDIR%`, history, undo, sounds, INI) and takes the quick-launch UX from PowerToys Run / Flow Launcher / Raycast.
 
-## Working today (v0.38.0)
+## Working today (v0.39.0)
 
-Everything below ships in **[v0.35.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+Everything below ships in **[v0.39.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages, and v0.39 makes the launcher **trust with open eyes** - lying file names get an anatomy warning, trusted folders burn a green lamp, and the danger list grew teeth). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave, v0.39 the trust wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+
+**Trust (v0.39)**
+
+- **Filename hygiene** - a name that LOOKS like a document but IS an executable
+  (`report.pdf.exe`, `invoice.doc.scr`) gets an anatomy warning before the shell
+  touches it: which extension Windows really obeys, and why the name lies. One
+  YES/NO dialog decides; `[Security] Hygiene=0` opts out. Headless test mode
+  never pops a dialog - the log answers `security: blocked hygiene ...`.
+- **Trusted folders** - `[Security] Trusted=C:\Tools;D:\Scripts` (semicolon
+  separated): files inside these roots burn the **green lamp** in the
+  traffic-light preview instead of amber, and the hygiene warning stays quiet
+  for them. The boundary math is strict - no `..\..\` escapes, no sibling
+  look-alikes (`C:\bin` vs `C:\binx`), and `/checkconfig` flags dead folders
+  and whole-drive roots.
+- **Danger list refresh** - `bcdedit`, `netsh`, `regini`, `reg import`,
+  `msiexec /x`, `wevtutil cl` join the confirm-before-run list; harmless
+  look-alikes like `echo bcdedit` stay untouched.
+- **Timers grow the same teeth** - a scheduled command with a lying name is
+  skipped at 03:00 with `skipped #N: ... (hidden file type - run it yourself)`;
+  the dry-run log answers `would run` for the clean ones.
 
 **First run & find settings (v0.38)**
 
@@ -342,8 +366,9 @@ Everything below ships in **[v0.35.0](https://github.com/shevchukdp/TypeBox/rele
 - **20 UI languages, everywhere** — en ru uk de fr es pt it + zh ja ko ar tr pl vi hi id sw af am
   core: tray, balloons, help/about, whole settings dialog; Arabic RTL, CJK/RTL font
   auto-suggestion, portable `lang\<code>.ini` overrides — [docs/LANGUAGE.md](docs/LANGUAGE.md)
-- **Settings dialog — 14 pages** (Appearance · Console · Font · Hotkey · Execution · EasyType ·
-  History · Log · Aliases editor · Sounds · Plugin manager · Environment · Theme · Language),
+- **Settings dialog — 16 pages** (Appearance · Console · Font · Hotkey · Execution · EasyType ·
+  History · Log · Aliases editor · Sounds · Plugin manager · Environment · Theme · Language ·
+  Snippets · Search engines),
   scratch copy + Cancel, live-apply on OK/Apply
 - **Own PATH & variables** — `[Path]` folders + `[Variables]` like the Windows *Environment
   Variables* dialog, but portable: typed names launch from your folders, PATH is injected for
@@ -407,9 +432,10 @@ Settings → Plugins is a **checklist**: click any plugin to turn it off (or bac
 `[PluginState]` — no INI editing, and ticking `yt` off hands the line back to the built-in
 quicklink.
 
-**Want to write your own?** A TypeBox plugin is one C file exporting six cdecl functions, built
+**Want to write your own?** A TypeBox plugin is one C file exporting up to eight optional cdecl
+functions (Load · Unload · GetInfo · GetCount · GetString · GetCountET · GetStringET · RunString), built
 with `gcc -shared -O2 -static -o X.dll X.c -luser32` — no third-party code, no framework.
-Copy the skeleton from [`examples/plugin_calc/calc.c`](examples/plugin_calc/calc.c), follow the
+Copy the skeleton from [`examples/plugin_skeleton`](examples/plugin_skeleton/skeleton.c), follow the
 ABI in [docs/PLUGIN_API.md](docs/PLUGIN_API.md), and pick a spec from
 [docs/PLUGIN_GALLERY.md](docs/PLUGIN_GALLERY.md) — ten concrete, zero-dependency plugin designs,
 each checked against the host implementation.
