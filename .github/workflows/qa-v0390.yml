@@ -4,9 +4,11 @@ name: qa-v0390
 # Builds the host + the 19-plugin roster with the SAME MSVC pipeline as the
 # release, builds the tbtest harness with cl, then runs the wave suite TWICE
 # (release law: green twice) and the carried-contract regression, headless,
-# in scratch boxes. All stdout is teed to logs and uploaded as an artifact so
-# a red run can be diagnosed from the logs alone (host TypeBox.log per phase
-# is collected from the scratch boxes too).
+# in scratch boxes. Every test step exits with its own suite/regress code, so
+# a red run points at the failing stage directly (no continue-on-error, no
+# verdict re-tally). All stdout is teed to logs; the scratch-box evidence
+# (TypeBox.log per phase) is collected from %TEMP%\tb-qa-* and uploaded as an
+# artifact even on failure (if: always()).
 #
 # Triggers: push to the recovery branch (automatic first run) + manual
 # workflow_dispatch (re-run any time). Dormant on main by design.
@@ -46,25 +48,24 @@ jobs:
         run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
 
       - name: Wave suite run 1 (35 asserts)
-        continue-on-error: true
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File tests\suites\test-v0390.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object suite-run1.log
-          "suite1-exit=$LASTEXITCODE" | Out-File -Append suite-run1.log
+          exit $LASTEXITCODE
 
       - name: "Wave suite run 2 (release law: green twice)"
-        continue-on-error: true
+        if: always()
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File tests\suites\test-v0390.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object suite-run2.log
-          "suite2-exit=$LASTEXITCODE" | Out-File -Append suite-run2.log
+          exit $LASTEXITCODE
 
       - name: Regression v0.17-v0.38 carried contracts (10 asserts)
-        continue-on-error: true
+        if: always()
         shell: pwsh
         run: |
           powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object regress.log
-          "regress-exit=$LASTEXITCODE" | Out-File -Append regress.log
+          exit $LASTEXITCODE
 
       - name: Collect scratch-box evidence
         if: always()
@@ -97,16 +98,3 @@ jobs:
             suite-run2.log
             regress.log
             evidence
-
-      - name: Verdict
-        shell: pwsh
-        run: |
-          $bad = @()
-          if ((Get-Content suite-run1.log -Raw) -notmatch '35/35 asserts passed') { $bad += 'suite run 1' }
-          if ((Get-Content suite-run2.log -Raw) -notmatch '35/35 asserts passed') { $bad += 'suite run 2' }
-          if ((Get-Content regress.log -Raw) -notmatch 'regress : 10/10 asserts passed') { $bad += 'regress' }
-          if ($bad.Count) {
-            Write-Error "QA RED: $($bad -join ', ') - see the qa-v0390-evidence artifact"
-            exit 1
-          }
-          Write-Host 'QA GREEN: suite 35/35 x2 + regress 10/10 on MSVC build bytes'

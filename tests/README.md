@@ -62,7 +62,11 @@ the FINAL exe, the gate runs on the DOWNLOADED release bytes.
 
 ## Contracts the stand verifies
 
-- dd-title: `TypeBoxDropDown|count|sel|top|row...` (+ `|s=N` headless);
+- dd-title: `TypeBoxDropDown|count|sel|top|row...` (+ `|s=N` headless). The
+  title only syncs while the console is VISIBLE (`DdUpdate` early-returns on
+  `!g_visible` -> `DdClose`), and Enter hides the console unless the line was
+  an internal answer or plugin output - a suite that asserts dd after an Enter
+  must re-summon first (tbtest `hotkey` probe, idempotent via `visible`);
 - headless dialogs: `[headless] dialog suppressed: [<title>] <body>` (titles
   use an em-dash; regexes match it with `.`);
 - `/plugdebug`: `plugdebug: N | <key> ok <hits>/<avg>ms et <et>/<etavg>ms c<n>`

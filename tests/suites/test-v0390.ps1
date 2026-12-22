@@ -25,7 +25,9 @@
 #         `trusted 1 (`, `hygiene on`)
 #   21    /help carries the Trust (v0.39) line
 #   22    /plugdebug roster prefix `plugdebug: N |` (N = Plugins\ dll count)
-#   23    dd-title contract `TypeBoxDropDown|...`
+#   23    dd-title contract `TypeBoxDropDown|...` (re-summons the console
+#         first: b1's Enter hid it, and DdUpdate only syncs the title while
+#         the console is visible - first-CI-run lesson)
 #   24    /welcome suppressed-dialog log (em-dash matched with `.`)
 #   25    off-law: `autostart on` answers `[headless] ... HKCU Run`
 #         (locale-neutral fragment: the en and ru strings of STR_AUTO_WWRITE
@@ -169,6 +171,17 @@ try {
     Assert-Log $box ('plugdebug: ' + $expectPlugins + ' \|') 'p1_plugdebug_roster'
 
     # --- 23: dd-title contract ---
+    # PRECONDITION (found by the first CI run, 2026-12-22): b1's Enter went
+    # through Submit -> HideBox, so the console is hidden and DdUpdate
+    # early-returns (!g_visible -> DdClose) - the dd title only syncs while
+    # the console is visible. Re-summon with the hotkey probe (idempotent:
+    # only when IsWindowVisible says 0), then type. A real user presses the
+    # hotkey again too.
+    $v = Tb $tb @('visible')
+    if (($v.Lines -join '') -match 'visible=0') {
+        Tb $tb @('hotkey') | Out-Null
+        Start-Sleep -Milliseconds 600
+    }
     Tb $tb @('setmain', 'cal') | Out-Null
     Tb $tb @('mainkey', '67') | Out-Null                          # type 'c' => calc
     Start-Sleep -Milliseconds 1200
