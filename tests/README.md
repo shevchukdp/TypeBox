@@ -1,0 +1,99 @@
+# tests/ - the TypeBox QA stand
+
+Rebuilt 2026-12-22 after the 2026-11-29 workspace wipe (the originals lived
+only in `C:\temp\opencode`; see `docs/HANDOFF-2026-12-21.md` S1.2/S3).
+Everything here runs on a Windows box (CI `windows-latest` or the local
+MinGW/MSVC machine), headless, in a scratch box.
+
+## Layout
+
+```
+tests/
+  harness/tbtest.c        one-command-per-run probe harness (restored from the
+                          surviving tbtest.exe behavioral reference)
+  lib/common.ps1          shared helpers: scratch box, headless start/stop,
+                          log read/clear, assert counters, PID guard
+  suites/test-v0390.ps1   v0.39.0 "trust" wave suite - 35 asserts (HANDOFF S2.5)
+  gate/gate-v0390.ps1     release-bytes gate: version pin + roster + carried
+                          laws + the wave suite on downloaded bytes
+  regress/regress.ps1     v0.17.0...v0.38.0 carried-contract regression on the
+                          final exe (the per-version suites themselves are lost;
+                          the contracts they protected are re-run, the documented
+                          baseline of the lost suites is printed as INFO)
+```
+
+## Build the harness
+
+Same toolchains as the host:
+
+```
+MinGW-w64:  x86_64-w64-mingw32-gcc -O2 -o tbtest.exe tests\harness\tbtest.c -luser32
+MSVC:       cl /O2 /Fe:tbtest.exe tests\harness\tbtest.c user32.lib
+```
+
+Place the binary at `tests\harness\tbtest.exe` (the scripts default to that
+path; `-TbTest` overrides).
+
+## Run
+
+```
+powershell -ExecutionPolicy Bypass -File tests\suites\test-v0390.ps1 [-ExeDir build]
+powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1   [-ExeDir build]
+powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0390.ps1   -ReleaseDir <extracted zip>
+```
+
+Release law: the wave suite runs TWICE (green 35/35 twice), regression runs on
+the FINAL exe, the gate runs on the DOWNLOADED release bytes.
+
+## Inviolable laws (encoded in the scripts)
+
+- every host run is `TYPEBOX_HEADLESS=1` + `TB_QUIET=1`, in a scratch box
+  under `%TEMP%`; one GUI run at a time (tbtest finds windows by class,
+  system-wide - the scripts refuse to start if any `TypeBoxMain` exists);
+- probes never launch real programs: the zero-new-PID guard watches
+  `cmd`/`notepad`; a trusted executable is NEVER Enter-tested (ShellExecute
+  law) - gate-off paths are proven via timer `would run` instead;
+- the suite only ever stops the instance IT started;
+- logs are read with `-Encoding UTF8` and cleared before no-chatter asserts;
+- `.ps1` files stay pure ASCII: Windows PowerShell 5.1 reads non-BOM files as
+  ANSI, so any Cyrillic would need a UTF-8 BOM. Localized strings are matched
+  by locale-neutral fragments instead (e.g. the off-law answer matches
+  `[headless]` + `HKCU Run`, which both the en and ru strings contain).
+
+## Contracts the stand verifies
+
+- dd-title: `TypeBoxDropDown|count|sel|top|row...` (+ `|s=N` headless). The
+  title only syncs while the console is VISIBLE (`DdUpdate` early-returns on
+  `!g_visible` -> `DdClose`), and Enter hides the console unless the line was
+  an internal answer or plugin output - a suite that asserts dd after an Enter
+  must re-summon first (tbtest `hotkey` probe, idempotent via `visible`);
+- headless dialogs: `[headless] dialog suppressed: [<title>] <body>` (titles
+  use an em-dash; regexes match it with `.`);
+- `/plugdebug`: `plugdebug: N | <key> ok <hits>/<avg>ms et <et>/<etavg>ms c<n>`
+  (ET fields appended only; the log keeps the full roster);
+- `/checkconfig`: prefix `checkconfig: ini ...` (append-only tail OK), v0.39
+  tail ` | trusted %d (%d missing, %d broad) | hygiene %s`;
+- headless laws: power commands, WOL, scheduled timers, registry writes never
+  execute (`would run/send/write ...` answers only); drags log `would drag:`;
+  a fresh headless box writes no `TypeBox.ini`;
+- v0.39 probes: `WM_COPYDATA` dwData 38 `setsearch`, 39 `hygiene`,
+  41 `trustedit`; `WM_APP` 31 dpichg, 32 fontinfo, 33 dropfiles, 34 dragself,
+  35 ddrows, 36 obstate/obconfetti, 37 open settings, 39 followlog, 40 dwmtint,
+  41 trustlamp, 42 dangercheck;
+- harness commands: `visible`, `hotkey`, `killlast`, `setfg`, `settings`,
+  `ctx`, `ddmove`, `dd`, `dropfiles`, `dragself`, `dragrow`, `ddrows`,
+  `dragmove`, `clickrow`, `obstate`, `obconfetti`, `setsearch`, `followlog`,
+  `dwmtint`, `hygiene`, `hygienerlo`, `trustedit`, `trustlamp`, `dangercheck`,
+  `setmain`, `setmainhex`, `mainhome`, `maintext`, `mainkey`, `okclick`,
+  `settextid`, `dpichg`, `fontinfo`, `rect`.
+
+## Note on the legacy command surface
+
+The lost `tbtest.exe` reference carries 89 dispatch commands; the suites that
+used the extra ones (menu/dlgclick/note/plugins/pad/... families) are lost with
+it. The restored harness above implements the full S3 contract surface plus
+the support commands the rebuilt suites need - verified string-for-string
+against the reference binary. If a future wave needs a legacy command again,
+restore it from the same reference (`handoff-artifacts-2026-12-21` branch,
+`tbtest.exe`, sha256 in that branch's MANIFEST.md) - the disassembly notes are
+no longer needed, the binary itself is the spec.

@@ -1,0 +1,110 @@
+name: release-gate
+
+# Manual gate on the DOWNLOADED release bytes (HANDOFF S2.5). workflow_dispatch
+# only: pick a tag + asset name, the workflow downloads the zip from the GitHub
+# Release API, verifies size + digest, extracts it, then runs the word-law
+# audit and tests\gate\gate-v0390.ps1 against the extracted release dir with
+# the locally built tbtest harness. Logs (audit-words.log, gate-v0390.log with
+# the release facts stamped) are uploaded as an artifact even on failure.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to gate (e.g. v0.39.0)'
+        required: true
+        default: 'v0.39.0'
+      asset:
+        description: 'Exact asset name to download from that release'
+        required: true
+        default: 'TypeBox-0.39.0-windows-x64.zip'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build tbtest harness (cl)
+        shell: cmd
+        run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+
+      - name: Download release bytes from GitHub Release API
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag }}
+          ASSET: ${{ github.event.inputs.asset }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $rel = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/shevchukdp/TypeBox/releases/tags/$env:TAG" -Headers $headers
+          $asset = @($rel.assets | Where-Object { $_.name -eq $env:ASSET }) | Select-Object -First 1
+          if (-not $asset) { Write-Error "asset not found in release: $env:ASSET"; exit 1 }
+          New-Item -ItemType Directory -Path gate-dl -Force | Out-Null
+          $zipPath = Join-Path 'gate-dl' $env:ASSET
+          $dlHeaders = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/octet-stream" }
+          Invoke-WebRequest -Uri $asset.url -Headers $dlHeaders -OutFile $zipPath
+          $sha = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower()
+          $len = (Get-Item $zipPath).Length
+          if ($len -ne [long]$asset.size) { Write-Error "size mismatch: got $len, api says $($asset.size)"; exit 1 }
+          $digest = "$($asset.digest)"
+          if ($digest) {
+            $d = ($digest -replace '^sha256:', '').ToLower()
+            if ($d -ne $sha) { Write-Error "digest mismatch: api=$d computed=$sha"; exit 1 }
+          }
+          Expand-Archive -Path $zipPath -DestinationPath 'gate-dl\extracted' -Force
+          $exe = Get-ChildItem 'gate-dl\extracted' -Recurse -Filter 'TypeBox.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Error "no TypeBox.exe found in the extracted zip"; exit 1 }
+          $releaseDir = $exe.DirectoryName
+          "RELEASE_DIR=$releaseDir" >> $env:GITHUB_ENV
+          "ZIP_SHA256=$sha" >> $env:GITHUB_ENV
+          "ZIP_BYTES=$len" >> $env:GITHUB_ENV
+          "ASSET_DIGEST=$digest" >> $env:GITHUB_ENV
+          "ASSET_SIZE=$($asset.size)" >> $env:GITHUB_ENV
+          Write-Host "asset:      $($asset.name)"
+          Write-Host "size:       $len bytes"
+          Write-Host "digest:     $digest"
+          Write-Host "sha256:     $sha"
+          Write-Host "extracted:  $releaseDir"
+
+      - name: "Word law audit (tools/audit-words.ps1)"
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\audit-words.ps1 *>&1 | Tee-Object audit-words.log
+          exit $LASTEXITCODE
+
+      - name: Gate v0.39 on downloaded bytes
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0390.ps1 -ReleaseDir "$env:RELEASE_DIR" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object gate-v0390.log
+          exit $LASTEXITCODE
+
+      - name: Ensure logs exist and stamp release facts
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($f in 'audit-words.log','gate-v0390.log') {
+            if (-not (Test-Path $f)) { Set-Content $f "FATAL: the step produced no output" }
+          }
+          Add-Content gate-v0390.log ("ZIP_SHA256=" + "$env:ZIP_SHA256")
+          Add-Content gate-v0390.log ("ZIP_BYTES=" + "$env:ZIP_BYTES")
+          Add-Content gate-v0390.log ("ASSET_DIGEST=" + "$env:ASSET_DIGEST")
+          Add-Content gate-v0390.log ("ASSET_SIZE=" + "$env:ASSET_SIZE")
+
+      - name: Upload gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-v0390-downloaded-bytes
+          path: |
+            gate-v0390.log
+            audit-words.log

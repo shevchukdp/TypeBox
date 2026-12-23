@@ -1,0 +1,109 @@
+name: qa-v0390
+
+# v0.39.0 "trust" QA stand runner (wave-specific; the permanent CI is build.yml).
+# Builds the host + the 19-plugin roster with the SAME MSVC pipeline as the
+# release, builds the tbtest harness with cl, then runs the wave suite TWICE
+# (release law: green twice) and the carried-contract regression, headless,
+# in scratch boxes. Every test step exits with its own suite/regress code, so
+# a red run points at the failing stage directly (no continue-on-error, no
+# verdict re-tally). All stdout is teed to logs; the scratch-box evidence
+# (TypeBox.log per phase) is collected from %TEMP%\tb-qa-* and uploaded as an
+# artifact even on failure (if: always()).
+#
+# Triggers: push to the recovery branch (automatic first run) + manual
+# workflow_dispatch (re-run any time). Dormant on main by design.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/v039-trust]
+
+jobs:
+  qa:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure + build host and 19 plugins (same pipeline as the release)
+        shell: cmd
+        run: |
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: "Stage Plugins roster (law: exactly 19 dll)"
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path build/Plugins -Force | Out-Null
+          Get-ChildItem build/*.dll | ForEach-Object { Copy-Item $_.FullName build/Plugins/ -Force }
+          $n = @(Get-ChildItem build/Plugins -Filter *.dll).Count
+          Write-Host "roster staged: $n dll"
+          if ($n -ne 19) { Write-Error "roster law: expected 19, got $n"; exit 1 }
+
+      - name: Build tbtest harness (cl)
+        shell: cmd
+        run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+
+      - name: Wave suite run 1 (35 asserts)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\suites\test-v0390.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object suite-run1.log
+          exit $LASTEXITCODE
+
+      - name: "Wave suite run 2 (release law: green twice)"
+        if: always()
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\suites\test-v0390.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object suite-run2.log
+          exit $LASTEXITCODE
+
+      - name: Regression v0.17-v0.38 carried contracts (10 asserts)
+        if: always()
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object regress.log
+          exit $LASTEXITCODE
+
+      - name: Composite trust screenshot (real PrintWindow captures + log panels)
+        if: always()
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\shot-trust.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" -Out "$env:GITHUB_WORKSPACE\docs\screenshots\trust.png" -CaptureDir "$env:GITHUB_WORKSPACE\evidence\trust-raw" *>&1 | Tee-Object trust-shot.log
+          exit $LASTEXITCODE
+
+      - name: Collect scratch-box evidence
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path evidence -Force | Out-Null
+          Get-ChildItem $env:TEMP -Directory -Filter 'tb-qa-*' -ErrorAction SilentlyContinue | ForEach-Object {
+            $box = $_.Name
+            Get-ChildItem $_.FullName -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -in @('TypeBox.log', 'TypeBox.ini', 'Timers.dat') } |
+              ForEach-Object { Copy-Item $_.FullName ("evidence/" + $box + '-' + $_.Name) -Force }
+          }
+          Write-Host "evidence files: $((@(Get-ChildItem evidence -ErrorAction SilentlyContinue).Count))"
+
+      - name: Ensure every log exists (red runs must still upload)
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($f in 'suite-run1.log', 'suite-run2.log', 'regress.log', 'trust-shot.log') {
+            if (-not (Test-Path $f)) { Set-Content $f "FATAL: the step produced no output" }
+          }
+
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-v0390-evidence
+          path: |
+            suite-run1.log
+            suite-run2.log
+            regress.log
+            trust-shot.log
+            evidence
+            docs/screenshots/trust.png

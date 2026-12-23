@@ -2,8 +2,9 @@
 
 Research + master plan, 2026-11-18. Baseline: **v0.38.0 shipped 2026-11-21** (19 plugins,
 first-run onboarding + Settings search + AutoHideFocus/FollowFocus/DwmTint).
-Status 2026-12-21: v0.39.0 was implemented locally but lost in a workspace wipe before
-release — re-implement from the spec in [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md).
+Status 2026-12-22: v0.39.0 "trust" RECOVERED from the surviving binary + spec
+([HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md)) and shipped 2026-12-22; the QA stand
+(`tests/`) is rebuilt and back in git.
 Companion docs: [ROADMAP-50.md](ROADMAP-50.md) (item backlog #1–300),
 [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md) (audit + v0.39 recovery spec + transfer checklist),
 [PLAN.md](PLAN.md) (original phases), [RESEARCH-PLUGINS-2026-11-18.md](RESEARCH-PLUGINS-2026-11-18.md),
@@ -126,7 +127,7 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.36.0** | — *(combined into the shipped v0.36.0 row above)* | — | — |
 | **v0.37.0** | — *(combined into the shipped v0.37.0 row above)* | — | — |
 | **v0.38.0** | - *(combined into the shipped v0.38.0 row above)* | - | - |
-| **v0.39.0** | trust | ① filename hygiene — RLO + double-extension anatomy warning before shell-run (RI3 #282, extends the v0.16 guard); ② trusted folders — green lamp for `[Security] Trusted=` paths (#283); ③ danger-gate list refresh + `/checkconfig` wiring — **status 2026-12-21: NOT shipped** (local v0.39 source/tests/docs lost in the 2026-11-29 workspace wipe; surviving v0.39 binary verified; full re-implementation spec + probe/log contracts in [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md)) | M · S · S |
+| **v0.39.0** | trust | ① filename hygiene — RLO + double-extension anatomy warning before shell-run (RI3 #282, extends the v0.16 guard); ② trusted folders — green lamp for `[Security] Trusted=` paths (#283); ③ danger-gate list refresh + `/checkconfig` wiring — **✅ shipped 2026-12-22** (recovered from the surviving v0.39 binary per [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md); suite + release-bytes gate numbers in the release report) |
 | **v0.40.0** | everyone | ① **UIA provider** so NVDA/Recorder read the painted dropdown (ROADMAP #76/RI2 #184) — prototype NVDA pass first; ② font fallback cascade (`[Font] Cascade=`, CJK tofu fix, RI3 #217); ③ per-page language override `[Language] Console=ru` (RI3 #222) — next wave after the v0.39 redo | L · M · S |
 | **v1.0.0** | **platform** | ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0); **Authenticode code signing** — SignPath OSS or Azure Trusted Signing (the v0.35 Defender `Bearfoos.A!ml` FP on the unsigned build is the business case; CI signs the artifact, zip stays canonical); **installer story** — portable zip canonical + `winget` manifest PR + optional `install.ps1` (scoop/choco manifests optional follow-ups, the Wox distribution table); docs site pass (every feature one screenshot, CONFIG completeness audit); E2E matrix run (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade check); `/update` weekly-consent check (typed once); **`/perf` report card green on the §4b budgets**; branding/release-notes polish pass; README comparison table gains CmdPal + Raycast columns | L |
 

@@ -126,6 +126,9 @@ gates):
 | 2026-12-21 | audit | `opencode.db` has no session parts for 2026-11-21 dev sessions; v0.39 source/scripts are unrecoverable. | read-only SQLite query (HANDOFF §1.2) |
 | 2026-12-21 | audit | Surviving v0.39.0 binary behaves per spec (hygiene, trust, danger, i18n) -> usable as an oracle. | sandbox run (HANDOFF §1.3) |
 | 2026-12-21 | handoff | QA stand was never tracked in git; Phase 1 moves `tests/` into the repository. | TASKS.md Phase 1 |
+| 2026-12-22 | v0.39.0 | v0.39 re-implemented from the oracle + HANDOFF §2 spec: `src/main.cpp` + `src/i18n.h` (hygiene/bidi/doubleext, trusted roots + green lamp, danger refresh, /checkconfig tail, probes COPYDATA 39/41 + WM_APP 41/42); clean MinGW build with `-DTYPEBOX_VERSION=0.39.0`. | disassembly cross-check vs `TypeBox-0.39.0-oracle.exe`; EN strings via `strings -el`, RU via UTF-16 search |
+| 2026-12-22 | v0.39.0 | `tests/harness/tbtest.c` restored from the surviving `tbtest.exe` (89-command surface; the S3 contract subset + support commands implemented, verified string-for-string; legacy-only commands documented in `tests/README.md`). | `tbtest-mine.exe` vs reference: full contract string surface present |
+| 2026-12-22 | v0.39.0 | QA stand rebuilt in git: `tests/lib/common.ps1`, `tests/suites/test-v0390.ps1` (35 asserts), `tests/gate/gate-v0390.ps1`, `tests/regress/regress.ps1`; all scripts pure ASCII (PS 5.1 reads non-BOM as ANSI); suite/gate/regress runs pending a Windows box. | tests/README.md |
 
 Template for new rows:
 
