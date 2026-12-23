@@ -1,7 +1,8 @@
 # TypeBox — the road to v1.0 and v1.5
 
-Research + master plan, 2026-11-18. Baseline: **v0.38.0 shipped 2026-11-21** (19 plugins,
-first-run onboarding + Settings search + AutoHideFocus/FollowFocus/DwmTint).
+Research + master plan, 2026-11-18. Baseline: **v0.39.0 shipped 2026-12-22** (19 plugins;
+trust wave: filename hygiene, trusted folders, /checkconfig trust audit); previous v0.38.0
+shipped 2026-11-21.
 Status 2026-12-22: v0.39.0 "trust" RECOVERED from the surviving binary + spec
 ([HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md)) and shipped 2026-12-22; the QA stand
 (`tests/`) is rebuilt and back in git.
@@ -22,8 +23,8 @@ Reading order: §1 where we are → §2 what the 2026 market says → §3 non-go
 
 ## 1. Where we are (verified inventory)
 
-**Host** — single `src/main.cpp` (~5.7k LOC) C++/Win32, zero runtime deps, portable
-INI, 20 UI languages, 24 slash commands (`/about`…`/update`), per-monitor DPI v2,
+**Host** — single `src/main.cpp` (~9.1k LOC) C++/Win32, zero runtime deps, portable
+INI, 20 UI languages, 31 slash commands (`/about`…`/update`), per-monitor DPI v2,
 theme studio (`themes\*.theme.ini`), drop-down suggestions + fuzzy + frecency
 (`Usage.dat`), any-key hotkeys (RegisterHotKey + LL-hook), scripts-folder autovivification,
 `su` elevation, danger-confirm + ClickFix payload guard, `pos` docking, `stayawake`,
@@ -33,10 +34,10 @@ headless test mode, `/update` with SHA-256 verification.
 (`calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather
 nettools off todo json` + `wol` in v0.31).
 
-**Confirmed absent in code** (grep-verified today, so the plan doesn't re-plan shipped things):
-ConPTY/bash mode, macros, snippets, command chaining, ghost text, DnD in/out, UIA provider,
-autostart entry, `[Pins]`/stars, double-tap-modifier, Everything bridge, Windows Search
-file search, `/stats`, history export, DND mode, HUD window, winget/installer story.
+**Confirmed absent in code** (grep-verified 2026-12-23, so the plan doesn't re-plan shipped things):
+ConPTY/bash mode, macros, command chaining, UIA provider, double-tap-modifier, Everything
+bridge, Windows Search file search, HUD window, winget/installer story, Authenticode
+signing, docs site.
 
 **Non-negotiable laws** (every release re-proves them):
 1. **Offline-first** — network only inside a user-typed line (`yt`, `weather`, `/update`);
@@ -282,8 +283,10 @@ fits up to 19 comfortably — re-verify layout at #20–21).
 
 ## 8. Quality system that must grow with the version
 
-- **Suites**: keep `test-vNNNN` per wave + full serial regression (today v0.180→v0.310);
-  suites copy the **entire** plugin roster; headless contract asserts stay sacred.
+- **Suites**: live in `tests/` (see `tests/README.md`): per-wave `tests/suites/test-vNNNN.ps1`,
+  carried-contract `tests/regress/regress.ps1` (v0.17.0-v0.38.0 baseline contracts), and
+  `tests/gate/gate-vNNNN.ps1` on downloaded release bytes; suites copy the entire plugin
+  roster; headless contract asserts stay sacred.
 - **word-law**: `audit-words.ps1` = hard fail in plugin build + CI step + gate; from v0.36 the
   same rule enforced at runtime via manifests ✅ (loader refuses a colliding DLL, `hostmin` too).
 - **Release bytes**: every tag's zip re-gated on downloaded bytes, archived forever
