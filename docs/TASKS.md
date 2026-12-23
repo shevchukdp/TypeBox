@@ -104,21 +104,30 @@ Acceptance: suites run headless, disturb nothing, launch no real programs, leave
             `Trust (v0.39):` line, probes (COPYDATA 39/41, WM_APP+41/+42).
 - [x] Cross-check every probe/log line against the oracle binary
       (`TypeBox-0.39.0-oracle.exe`); it is the behavioural reference.
-- [~] Rebuild `tbtest` with v0.39 probes; run `test-v0390.ps1` twice -> 35/35.
-      Harness rebuilt (clean MinGW build); the two runs need a Windows box.
-- [~] Full regression v0.17-v0.38 on the final exe; compare with the documented
-      baseline - `tests/regress/regress.ps1` written; run on a Windows box.
+- [x] Rebuild `tbtest` with v0.39 probes; run `test-v0390.ps1` twice -> 35/35.
+      Harness rebuilt from the surviving binary; Windows CI `qa-v0390` run 51381362075
+      green: suite-run1.log 35/35, suite-run2.log 35/35.
+- [x] Full regression v0.17-v0.38 on the final exe; compare with the documented
+      baseline - `tests/regress/regress.ps1` ran on Windows CI `qa-v0390` run
+      51381362075: regress.log 10/10 asserts passed.
 - [x] Docs: `CHANGELOG.md` `## [0.39.0] - <date>` inserted directly after the header
       (order 0.39 -> 0.38 -> 0.37 -> 0.36); `README.md` "Working today (v0.39.0)" +
       Trust section + gallery row for `docs/screenshots/trust.png`; `docs/CONFIG.md`
       `[Security]` rows `Hygiene`, `Trusted` + paragraph; `docs/ROADMAP-V1.md` v0.39
       shipped row.
-- [ ] Composite `docs/screenshots/trust.png` (6 panels: lying name typed, anatomy
+- [x] Composite `docs/screenshots/trust.png` (6 panels: lying name typed, anatomy
       block log, trusted green lamp, Settings Execution, `/checkconfig` segment, probe
-      verdicts); read every panel visually - needs a Windows box (PrintWindow).
-- [~] Bump `VERSION` to `0.39.0` (done); run the full release cycle from
-      `docs/RELEASE.md` (commit/push/CI/tag/release/gate on downloaded bytes/archive/
-      playbook row/RU report) - pending `GH_PAT` + Windows box.
+      verdicts); captured by `tests/shot-trust.ps1` via PrintWindow in Windows CI run
+      51344089715 (raw captures flag=0: 960x150 + 640x540), all panels visually read;
+      committed 4660x1184 PNG sha256 9cdbdfad...ffedf9d.
+- [x] Bump `VERSION` to `0.39.0` (done); full release cycle run 2026-12-23:
+      PR #1 merge commit 729103e2bb34769212aa542a497f5d08e0c3cd9e, tag v0.39.0,
+      release id 494934742, main build 51388746437 success, tag build 51389562843
+      success, gate on downloaded bytes run 51425462325 success (`gate-v0390 : 12/12`,
+      `test-v0390 : 35/35`, `audit-words: OK`), zip 2023714 B sha256
+      c5494a941846afef0a714e547a84dbfe88f065e0c0b3b2287eeb2ef62eadcaac, archive at
+      `/home/shdp/content/TypeBox-releases/v0.39.0/` with GATES-VERIFIED.txt, playbook
+      row and RU report.
 - [x] Update this file, `RESEARCH_PLAN.md`, `ROADMAP-V1.md`.
 
 ## Phase 3 - v0.40.0 "everyone"
@@ -150,14 +159,18 @@ Roadmap row in `ROADMAP-V1.md` (v1.0.0).
 
 ## Known debt / small fixes (fold into the next docs wave)
 
-- [ ] `README.md` L89 still says "ships in **v0.35.0** - the current release" inside
-      the `Working today (v0.38.0)` section; fix the sentence when editing README for
-      v0.39.0.
-- [ ] `docs/ROADMAP-V1.md` §1 "Where we are" inventory still carries the 2026-11-18
-      v0.35 baseline; refresh it after v0.39.
-- [ ] Local release archive `C:\temp\opencode\TypeBox-releases` was gutted (exe-only);
-      old assets remain on GitHub Releases. Rebuild the archive layout for every new
-      release (`docs/RELEASE.md` §Archive).
+- [x] `README.md` L89 stale v0.35 sentence fixed by v0.39 docs: `Working today
+      (v0.39.0)` points to the v0.39.0 release; README Docs index now links
+      ROADMAP-V1, RELEASE, VERSIONING, tests/README, TASKS, PROJECT_RULES,
+      RESEARCH_PLAN, PLAYBOOK-AI-DEV, AGENTS and HANDOFF (PR #2 merge 88cb2506,
+      main build run 51432221241 success).
+- [x] `docs/ROADMAP-V1.md` §1 inventory refreshed after v0.39: 31 slash commands
+      (`kInternalCmds` verified), ~9.1k LOC (`wc -l src/main.cpp` = 9100), verified
+      absent list; §8 Suites points at tests/ layout (PR #2 merge 88cb2506).
+- [~] Local release archive `C:\temp\opencode\TypeBox-releases` was gutted (exe-only);
+      old assets remain on GitHub Releases. v0.39 archive layout rebuilt at
+      `/home/shdp/content/TypeBox-releases/v0.39.0/` (zip, gate.ps1, logs, body, PNG,
+      GATES-VERIFIED.txt); old Windows archive cleanup remains owner-side.
 - [x] Old machine dev-file cleanup (2026-12-21): removed 56 items / 485.7 MB
       (`typebox`, `typebox-handoff`, `TypeBox-releases`, `mingw`, `typeandrun`,
       `rep*`/`i18ntest20`, 29 helper exes, empty dev dirs,
@@ -192,8 +205,10 @@ cannot be done from inside a live OpenCode session and is the owner's task:
 - `[!]` Exact v0.39 source diff, `test-v0390.ps1`, `gate-v0390.ps1`, `shot-v0390.ps1`,
   docs drafts: **unrecoverable** (old `opencode.db` has no session parts for the
   2026-11-21 dev sessions; verified 2026-12-21). Re-implement from the spec.
-- `[!]` v0.39.0 release: code + docs + QA stand are done (2026-12-22); remaining
-  gates need a Windows box (suite x2, regression, `trust.png`, release-bytes
-  gate) and `GH_PAT` for push/PR/tag/release.
-- `[!]` v0.40.0 / v1.0.0: blocked behind v0.39 redo (v0.40 UIA prototype can be
-  researched in parallel in `RESEARCH_PLAN.md`, no code on `main` until v0.39 ships).
+- `[x]` v0.39.0 release shipped 2026-12-23: code + docs + QA stand done, suite
+  35/35 twice + regression 10/10 in Windows CI, composite trust.png real captures,
+  tag v0.39.0, release gate on downloaded bytes 12/12 + wave 35/35, archive and
+  GATES-VERIFIED.txt in place.
+- `[!]` v0.40.0 / v1.0.0: v0.39 is released; Phase 3/Phase 4 remain planned on top
+  of shipped v0.39.0 (v0.40 UIA prototype can be researched in parallel in
+  `RESEARCH_PLAN.md`).
