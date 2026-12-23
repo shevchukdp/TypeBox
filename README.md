@@ -484,6 +484,16 @@ import/export, Unicode, fuzzy search, info modules, ConPTY terminal mode, profil
 
 - [CHANGELOG.md](CHANGELOG.md) — what shipped in every release, gate counts included
 - [docs/ROADMAP-50.md](docs/ROADMAP-50.md) — the living roadmap: adopted ideas, release picks, shipped status
+- [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md) - the ordered master plan to v1.0/v1.5
+- [docs/RELEASE.md](docs/RELEASE.md) - release cycle, gates, release-body rules
+- [docs/VERSIONING.md](docs/VERSIONING.md) - version policy and the VERSION/tag rule
+- [tests/README.md](tests/README.md) - the QA stand: harness, suites, gate, regression
+- [docs/TASKS.md](docs/TASKS.md) - actionable phase checklist
+- [docs/PROJECT_RULES.md](docs/PROJECT_RULES.md) - eternal project rules
+- [docs/RESEARCH_PLAN.md](docs/RESEARCH_PLAN.md) - open questions and findings log
+- [docs/PLAYBOOK-AI-DEV.md](docs/PLAYBOOK-AI-DEV.md) - living lessons journal
+- [AGENTS.md](AGENTS.md) - plugin-author contract for AI agents
+- [docs/HANDOFF-2026-12-21.md](docs/HANDOFF-2026-12-21.md) - handoff audit and v0.39 recovery spec
 - [docs/FEATURES.md](docs/FEATURES.md) — parity checklist vs TypeAndRun + additions
 - [docs/PLAN.md](docs/PLAN.md) — the original plan (MVP → plugins → info → bash/terminal)
 - [docs/CONFIG.md](docs/CONFIG.md) — INI schema, portability, import/export, migration
