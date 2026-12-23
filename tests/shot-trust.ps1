@@ -88,7 +88,7 @@ public static class TrustShotComposer
         int W = 4660, margin = 40, gap = 40, colW = 1500;
         int capY1 = 36, contentY1 = 78, row1H = 300;
         int capY2 = contentY1 + row1H + 44;
-        int contentY2 = capY2 + 42, row2H = 540;
+        int contentY2 = capY2 + 42, row2H = 680;
         int H = contentY2 + row2H + 40;
 
         int cx1 = margin, cx2 = margin + colW + gap, cx3 = margin + 2 * (colW + gap);
@@ -105,7 +105,7 @@ public static class TrustShotComposer
 
             // console captures are scaled to the 1500px column width
             int consH = (int)Math.Round(imgC1.Height * (1500.0 / imgC1.Width));
-            int setH = Math.Min(imgSet.Height, row2H);
+            int setH = 675;   // 800x675 precedent (first-run.png)
             int setW = (int)Math.Round(imgSet.Width * (double)setH / imgSet.Height);
 
             // ---- captions row 1
@@ -139,7 +139,7 @@ public static class TrustShotComposer
                      colW, 0, false);
 
             // ---- captions row 2
-            DrawText(g, "Settings > Execution: the Hygiene switch + Trusted folders field (2 roots)",
+            DrawText(g, "Settings > Execution (found via search 'trusted'): Hygiene switch + Trusted folders field",
                      capFont, cap, cx1, capY2, colW, 0, false);
             DrawText(g, "/checkconfig audits the list: missing folders are named, not kept",
                      capFont, cap, cx2, capY2, colW, 0, false);
@@ -311,13 +311,14 @@ try {
     Copy-Item -LiteralPath $TbTest -Destination $box
     $tb = Join-Path $box 'tbtest.exe'
 
-    # demo INI: roomy console for the composite, English labels, no tray noise
+    # demo INI: 960x150 console (scaled 1.56x in the composite = legible text
+    # and lamp), English labels, no tray noise
     $iniSeed = @"
 [UI]
 Language=en
 [Show]
-Width=1500
-Height=170
+Width=960
+Height=150
 ShowConsoleOnStart=1
 TrayIcon=0
 BalloonTips=0
@@ -395,6 +396,12 @@ Name=cozy-dark
     }
 
     # ---- panel 4: Settings > Execution with Trusted filled (2 roots)
+    # Open via the real Settings search ("trusted"): the list shows the page
+    # that is actually on screen (Execution), then the probe fills the field.
+    Tb $tb @('setsearch', 'trusted') | Out-Null
+    if (-not (Wait-LogLine $box 'setsearch: \d+ pages \(top=Execution\)' 4000)) {
+        throw 'setsearch did not land on the Execution page'
+    }
     $rootsArg = $trusted + ';' + $missing
     Tb $tb @('trustedit', $rootsArg) | Out-Null
     Start-Sleep -Milliseconds 900
@@ -483,7 +490,7 @@ Name=cozy-dark
         Copy-Item -LiteralPath $logSrc -Destination (Join-Path $capDir 'shot-box.log') -Force
     }
 
-    TrustShotComposer::Compose(
+    [TrustShotComposer]::Compose(
         $con1, $setPng, $con3, $Out, $lying,
         'The last extension is the one Windows obeys - this name LOOKS like a document but its real type is executable.',
         'Run it anyway?',
