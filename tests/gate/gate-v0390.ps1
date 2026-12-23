@@ -5,7 +5,7 @@
 #       -ReleaseDir <extracted release dir with TypeBox.exe + Plugins>
 #
 # The gate (replaces the lost gate-v0380.ps1):
-#   1. version pin        TypeBox.exe --version  ->  0.39.0
+#   1. version pin        headless startup log -> TypeBox 0.39.0 started;
 #   2. roster law         Plugins\*.dll count    ->  19 (skeleton not in zip)
 #   3. carried laws       fresh box writes no TypeBox.ini; dd-title contract;
 #                         /plugdebug prefix; /checkconfig prefix; headless
@@ -33,8 +33,24 @@ if (-not (Test-Path -LiteralPath $exe)) { Write-Host "FAIL: no TypeBox.exe in $R
 if (-not (Test-Path -LiteralPath $TbTest)) { Write-Host "FAIL: no tbtest.exe at $TbTest"; exit 2 }
 
 Write-Host "== gate 1: version pin =="
-$ver = (& $exe --version 2>&1 | Out-String).Trim()
-Assert-Ok ($ver -match '0\.39\.0') 'v1_version_pin' ("got: " + $ver)
+# The release exe is GUI-subsystem: `--version` writes through AttachConsole,
+# so a PowerShell stdout capture gets nothing. Start it headless in a scratch
+# box and read the real startup line from TypeBox.log instead.
+$verBox = New-ScratchBox $ReleaseDir
+Copy-Item -LiteralPath $TbTest -Destination $verBox
+$vp = Start-Box $verBox
+if (-not $vp) { Write-Host 'FAIL: host did not come up for version pin'; Summarize-Stand 'gate-v0390' }
+$verLine = ''
+try {
+    if (Wait-LogLine $verBox 'TypeBox 0\.39\.0 started;' 8000) {
+        $verLine = @(Read-BoxLog $verBox | Where-Object { $_ -match 'TypeBox .* started;' } |
+                     Select-Object -First 1)
+    }
+}
+finally {
+    Stop-Box $vp
+}
+Assert-Ok ((($verLine) -join '') -match 'TypeBox 0\.39\.0 started;') 'v1_version_pin' ("got: " + (($verLine) -join ''))
 
 Write-Host "== gate 2: roster law =="
 $plug = Join-Path $ReleaseDir 'Plugins'
