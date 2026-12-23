@@ -67,6 +67,13 @@ jobs:
           powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object regress.log
           exit $LASTEXITCODE
 
+      - name: Composite trust screenshot (real PrintWindow captures + log panels)
+        if: always()
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tests\shot-trust.ps1 -ExeDir "$env:GITHUB_WORKSPACE\build" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" -Out "$env:GITHUB_WORKSPACE\docs\screenshots\trust.png" -CaptureDir "$env:GITHUB_WORKSPACE\evidence\trust-raw" *>&1 | Tee-Object trust-shot.log
+          exit $LASTEXITCODE
+
       - name: Collect scratch-box evidence
         if: always()
         shell: pwsh
@@ -84,7 +91,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($f in 'suite-run1.log', 'suite-run2.log', 'regress.log') {
+          foreach ($f in 'suite-run1.log', 'suite-run2.log', 'regress.log', 'trust-shot.log') {
             if (-not (Test-Path $f)) { Set-Content $f "FATAL: the step produced no output" }
           }
 
@@ -97,4 +104,6 @@ jobs:
             suite-run1.log
             suite-run2.log
             regress.log
+            trust-shot.log
             evidence
+            docs/screenshots/trust.png
