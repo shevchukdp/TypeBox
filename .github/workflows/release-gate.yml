@@ -34,8 +34,11 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Build tbtest harness (cl)
-        shell: cmd
-        run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+          exit $LASTEXITCODE
 
       - name: Download release bytes from GitHub Release API
         shell: pwsh
