@@ -227,11 +227,11 @@ public static class TrustShotNative
         foreach (uint flag in new uint[] { 0, 2 })
         {
             Bitmap bmp = new Bitmap(w, ht, PixelFormat.Format24bppRgb);
+            bool ok = false;
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.FromArgb(fillR, fillG, fillB));
                 IntPtr hdc = g.GetHdc();
-                bool ok = false;
                 try { ok = PrintWindow(h, hdc, flag); }
                 finally { g.ReleaseHdc(hdc); }
             }
