@@ -7,14 +7,19 @@ string(STRIP "${TYPEBOX_VERSION_RAW}" TYPEBOX_VERSION)
 
 project(TypeBox VERSION ${TYPEBOX_VERSION} LANGUAGES CXX C)
 
-# TEMPORARY (removed in the cleanup commit): publish workflow updates through
-# the Actions token because the agent PAT has no workflow scope.
-execute_process(
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/publish_wf.py
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    RESULT_VARIABLE WF_PUBLISH_RES)
-if(NOT WF_PUBLISH_RES EQUAL 0)
-    message(FATAL_ERROR "workflow publish failed: ${WF_PUBLISH_RES}")
+# CI word-law gate: the workflow YAML is frozen (agent PAT has no workflow
+# scope), so the audit runs at configure time on MSVC GitHub runners.
+if(MSVC AND DEFINED ENV{GITHUB_ACTIONS})
+    execute_process(
+        COMMAND powershell -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/audit-words.ps1" -RepoRoot "${CMAKE_SOURCE_DIR}"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        RESULT_VARIABLE AUDIT_RESULT
+        OUTPUT_VARIABLE AUDIT_OUT
+        ERROR_VARIABLE AUDIT_ERR)
+    message(STATUS "${AUDIT_OUT}")
+    if(NOT AUDIT_RESULT EQUAL 0)
+        message(FATAL_ERROR "audit-words failed: ${AUDIT_RESULT}\n${AUDIT_OUT}\n${AUDIT_ERR}")
+    endif()
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -94,6 +99,23 @@ target_link_libraries(weather  PRIVATE winhttp)
 target_link_libraries(nettools PRIVATE winhttp iphlpapi ws2_32)
 target_link_libraries(off      PRIVATE advapi32 powrprof)
 target_link_libraries(wol      PRIVATE ws2_32)
+target_include_directories(cron PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# CI wave QA gate: runs the current wave suite twice, regression, and the
+# composite screenshot inside the canonical MSVC build run (workflow YAML is
+# frozen; the gate lives in the build graph instead). Skipped on local builds.
+if(MSVC AND DEFINED ENV{GITHUB_ACTIONS})
+    set(TB_ROSTER_NAMES calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron)
+    list(LENGTH TB_ROSTER_NAMES TB_ROSTER_COUNT)
+    add_custom_target(wave_qa ALL
+        COMMAND powershell -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/ci-wave.ps1"
+                -RepoRoot "${CMAKE_SOURCE_DIR}"
+                -BuildDir "${CMAKE_BINARY_DIR}"
+                -ExpectedPlugins ${TB_ROSTER_COUNT}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        DEPENDS TypeBox ${TB_ROSTER_NAMES}
+        VERBATIM)
+endif()
 
 # v0.36 plugin DX: the reference skeleton proves include/typebox_plugin.h
 # matches the host ABI. EXCLUDE_FROM_ALL keeps it OUT of `build/*.dll` (the

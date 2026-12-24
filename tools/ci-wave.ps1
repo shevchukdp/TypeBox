@@ -1,0 +1,99 @@
+# ci-wave.ps1 - CI wave gate invoked from the MSVC build graph.
+#
+# Builds tbtest.exe, stages the shipped roster + sidecar manifests, runs the
+# current wave suite TWICE, runs the carried-contract regression, and captures
+# the wave composite screenshot. On GitHub main pushes it commits the PNG so
+# the docs link has real bytes; tag pushes do not push anything.
+#
+# Pure ASCII on purpose (PS 5.1 reads non-BOM .ps1 as ANSI).
+param(
+    [Parameter(Mandatory = $true)][string]$RepoRoot,
+    [Parameter(Mandatory = $true)][string]$BuildDir,
+    [Parameter(Mandatory = $true)][int]$ExpectedPlugins
+)
+$ErrorActionPreference = 'Stop'
+
+function Get-WaveConfig {
+    param([string]$Wave)
+    switch ($Wave) {
+        'v0400' { return @{ Word = 'cron'; Cmd = 'cron 0 3 * * 1'; Headline = 'cron wave - Mondays 03:00 plus next 5 runs'; Out = 'docs/screenshots/cron.png' } }
+        default { throw ('no wave config for ' + $Wave) }
+    }
+}
+
+$ver = (Get-Content (Join-Path $RepoRoot 'VERSION') -Raw).Trim()
+$wave = 'v' + ($ver -replace '\.', '')
+$cfg = Get-WaveConfig $wave
+
+$suite = Join-Path $RepoRoot ('tests\suites\test-' + $wave + '.ps1')
+$gate = Join-Path $RepoRoot ('tests\gate\gate-' + $wave + '.ps1')
+if (-not (Test-Path -LiteralPath $suite)) { throw ('wave suite missing: ' + $suite) }
+if (-not (Test-Path -LiteralPath $gate)) { throw ('wave gate missing: ' + $gate) }
+Write-Host ('ci-wave: ' + $wave + ' word=' + $cfg.Word + ' expected roster=' + $ExpectedPlugins)
+Write-Host ('VERSION=' + $ver)
+
+# Single source of truth: build the host/plugins' sibling harness.
+$tb = Join-Path $RepoRoot 'tests\harness\tbtest.exe'
+$obj = Join-Path $BuildDir 'tbtest.obj'
+$tbSrc = Join-Path $RepoRoot 'tests\harness\tbtest.c'
+& cl /O2 /nologo ("/Fo:$obj") ("/Fe:$tb") $tbSrc user32.lib
+if ($LASTEXITCODE -ne 0) { throw ('tbtest build failed: ' + $LASTEXITCODE) }
+
+# Stage the shipped DLL roster and every matching sidecar manifest.
+$plugDir = Join-Path $BuildDir 'Plugins'
+New-Item -ItemType Directory -Path $plugDir -Force | Out-Null
+Get-ChildItem -LiteralPath $plugDir -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+$built = @(Get-ChildItem -LiteralPath $BuildDir -Filter *.dll -File)
+foreach ($dll in $built) {
+    Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $plugDir $dll.Name) -Force
+    $base = $dll.BaseName
+    $man = Join-Path $RepoRoot ('examples\plugin_' + $base + '\' + $base + '.tbplugin.json')
+    if (Test-Path -LiteralPath $man) {
+        Copy-Item -LiteralPath $man -Destination (Join-Path $plugDir ($base + '.tbplugin.json')) -Force
+        Write-Host ('manifest staged: ' + $base + '.tbplugin.json')
+    }
+}
+$staged = @(Get-ChildItem -LiteralPath $plugDir -Filter *.dll -File).Count
+Write-Host ('roster staged: ' + $staged + ' dll (expected ' + $ExpectedPlugins + ')')
+if ($staged -ne $ExpectedPlugins) { throw ('roster law: expected ' + $ExpectedPlugins + ', got ' + $staged) }
+
+$failed = $false
+
+Write-Host '== wave suite run 1 =='
+& powershell -ExecutionPolicy Bypass -File $suite -ExeDir $BuildDir -TbTest $tb
+if ($LASTEXITCODE -ne 0) { Write-Host ('suite run 1 FAILED exit=' + $LASTEXITCODE); $failed = $true }
+
+Write-Host '== wave suite run 2 =='
+& powershell -ExecutionPolicy Bypass -File $suite -ExeDir $BuildDir -TbTest $tb
+if ($LASTEXITCODE -ne 0) { Write-Host ('suite run 2 FAILED exit=' + $LASTEXITCODE); $failed = $true }
+
+Write-Host '== carried-contract regression =='
+& powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\regress\regress.ps1') -ExeDir $BuildDir -TbTest $tb -ExpectedPlugins $ExpectedPlugins
+if ($LASTEXITCODE -ne 0) { Write-Host ('regression FAILED exit=' + $LASTEXITCODE); $failed = $true }
+
+Write-Host '== composite wave screenshot =='
+$outPath = Join-Path $RepoRoot $cfg.Out
+$capDir = Join-Path $RepoRoot ('evidence\raw-' + $wave)
+& powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
+if ($LASTEXITCODE -ne 0) { Write-Host ('shot FAILED exit=' + $LASTEXITCODE); $failed = $true }
+
+if ($failed) { exit 1 }
+
+# Commit the generated PNG on main pushes only (tag build keeps the tag tree).
+if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_REF -notmatch '^refs/tags/') {
+    if (-not (Test-Path -LiteralPath $outPath)) { throw ('screenshot missing: ' + $outPath) }
+    & git -C $RepoRoot add -- $cfg.Out
+    & git -C $RepoRoot diff --cached --quiet
+    if ($LASTEXITCODE -ne 0) {
+        & git -C $RepoRoot -c user.name='TypeBox CI' -c user.email='typebox-ci@users.noreply.github.com' commit -m ('ci: wave shot ' + $wave + ' (' + $cfg.Word + '.png)')
+        if ($LASTEXITCODE -ne 0) { throw ('screenshot commit failed') }
+        & git -C $RepoRoot push origin HEAD:main
+        if ($LASTEXITCODE -ne 0) { throw ('screenshot push failed') }
+        Write-Host ('screenshot committed+pushed: ' + $cfg.Out)
+    } else {
+        Write-Host ('screenshot unchanged: ' + $cfg.Out)
+    }
+}
+
+Write-Host ('ci-wave: ' + $wave + ' GREEN')
+exit 0
