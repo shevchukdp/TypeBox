@@ -69,6 +69,7 @@ try {
 
     # cron manifest is accepted and the full roster loads without faults
     Assert-LogWait $box 'plugin manifest: cron ok \(words=1\)' 'manifest_cron_ok' 8000
+    Write-Host ('LOGSNAP manifest lines: ' + (@(Read-BoxLog $box | Where-Object { $_ -match 'manifest|plugin load|cron|FAULT' }) -join ' || '))
     Assert-Log $box 'FAULTED|plugin load failed|plugin manifest: .* collides|plugin manifest: .* needs TypeBox' 'no_fault_manifest' -Absent
 
     # ET templates are live in the dropdown while typing the cron word prefix
@@ -111,8 +112,8 @@ try {
     Assert-Ok ($a4 -match '^cron: Monday-Friday 08:30 \| next 5: ') 'cron_weekdays_range' $a4
 
     Run-MainLine $tb 'cron 15 14 1 * *'
-    $a5 = Get-MainAnswer $tb 'cron: day 1 14:14'
-    Assert-Ok ($a5 -match '^cron: day 1 14:14 \| next 5: ') 'cron_dom_single' $a5
+    $a5 = Get-MainAnswer $tb 'cron: day 1 14:15'
+    Assert-Ok ($a5 -match '^cron: day 1 14:15 \| next 5: ') 'cron_dom_single' $a5
 
     Run-MainLine $tb 'cron 0 3 * jan mon'
     $a6 = Get-MainAnswer $tb 'cron: Mondays in January 03:00'

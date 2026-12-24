@@ -292,7 +292,7 @@ Name=cozy-dark
     Tb $tb @('setmain', '/plugdebug') | Out-Null
     Tb $tb @('mainkey', '13') | Out-Null
     Start-Sleep -Milliseconds 1200
-    if (-not (Wait-LogLine $box '^.*plugdebug: \d+ \|' 4000)) {
+    if (-not (Wait-LogLine $box 'plugdebug: \d+ \|' 4000)) {
         throw 'plugdebug roster line did not appear'
     }
 
@@ -311,7 +311,7 @@ Name=cozy-dark
     }
     $manifestLine = First-Line ('^plugin manifest: ' + [regex]::Escape($Word) + ' ok ')
     $handledLine  = First-Line ('^plugin: ' + [regex]::Escape($Word) + ' handled: ')
-    $pdLine       = First-Line '^plugdebug: \d+ \|'
+    $pdLine       = First-Line '^/plugdebug: plugdebug: \d+ \|'
     $segMatch = [regex]::Match($pdLine, ([regex]::Escape($Word) + ' (?:ok|idle|FAULT) [^|]+'))
     if (-not $segMatch.Success) { throw ('plugdebug segment missing for ' + $Word + ': ' + $pdLine) }
     $seg = ($segMatch.Value).Trim()
