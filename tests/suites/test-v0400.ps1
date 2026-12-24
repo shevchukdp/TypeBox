@@ -68,8 +68,7 @@ try {
     Assert-Ok (-not (Test-Path -LiteralPath (Join-Path $box 'TypeBox.ini'))) 'fresh_no_ini'
 
     # cron manifest is accepted and the full roster loads without faults
-    Assert-LogWait $box 'plugin manifest: cron ok \(words=1\)' 'manifest_cron_ok' 8000
-    Write-Host ('LOGSNAP manifest lines: ' + (@(Read-BoxLog $box | Where-Object { $_ -match 'manifest|plugin load|cron|FAULT' }) -join ' || '))
+    Assert-LogWait $box 'plugin manifest: cron ok \(words=1[ )]\)' 'manifest_cron_ok' 8000
     Assert-Log $box 'FAULTED|plugin load failed|plugin manifest: .* collides|plugin manifest: .* needs TypeBox' 'no_fault_manifest' -Absent
 
     # ET templates are live in the dropdown while typing the cron word prefix
