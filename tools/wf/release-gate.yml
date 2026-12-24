@@ -1,0 +1,134 @@
+name: release-gate
+
+# Manual gate on the DOWNLOADED release bytes. workflow_dispatch only: pick a
+# tag + asset name, the workflow downloads the zip from the GitHub Release API,
+# verifies size + digest, extracts it, then runs the word-law audit and the
+# per-wave gate tests\gate\gate-vNNNN.ps1 (derived from the tag digits) against
+# the extracted release dir with the locally built tbtest harness. Logs
+# (audit-words.log, gate-vNNNN.log with release facts stamped) upload as an
+# artifact even on failure.
+#
+# Defaults name the current ladder wave; pass tag/asset for later waves.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to gate (e.g. v0.40.0)'
+        required: true
+        default: 'v0.40.0'
+      asset:
+        description: 'Exact asset name to download from that release'
+        required: true
+        default: 'TypeBox-0.40.0-windows-x64.zip'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve wave code from tag
+        id: wave
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          $wave = ($env:TAG -replace '^v','') -replace '\.',''
+          "wave=$wave" >> $env:GITHUB_OUTPUT
+          Write-Host "wave=$wave"
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build tbtest harness (cl)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+          exit $LASTEXITCODE
+
+      - name: Download release bytes from GitHub Release API
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag }}
+          ASSET: ${{ github.event.inputs.asset }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $rel = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/shevchukdp/TypeBox/releases/tags/$env:TAG" -Headers $headers
+          $asset = @($rel.assets | Where-Object { $_.name -eq $env:ASSET }) | Select-Object -First 1
+          if (-not $asset) { Write-Error "asset not found in release: $env:ASSET"; exit 1 }
+          New-Item -ItemType Directory -Path gate-dl -Force | Out-Null
+          $zipPath = Join-Path 'gate-dl' $env:ASSET
+          $dlHeaders = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/octet-stream" }
+          Invoke-WebRequest -Uri $asset.url -Headers $dlHeaders -OutFile $zipPath
+          $sha = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower()
+          $len = (Get-Item $zipPath).Length
+          if ($len -ne [long]$asset.size) { Write-Error "size mismatch: got $len, api says $($asset.size)"; exit 1 }
+          $digest = "$($asset.digest)"
+          if ($digest) {
+            $d = ($digest -replace '^sha256:', '').ToLower()
+            if ($d -ne $sha) { Write-Error "digest mismatch: api=$d computed=$sha"; exit 1 }
+          }
+          Expand-Archive -Path $zipPath -DestinationPath 'gate-dl\extracted' -Force
+          $exe = Get-ChildItem 'gate-dl\extracted' -Recurse -Filter 'TypeBox.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Error "no TypeBox.exe found in the extracted zip"; exit 1 }
+          $releaseDir = $exe.DirectoryName
+          "RELEASE_DIR=$releaseDir" >> $env:GITHUB_ENV
+          "ZIP_SHA256=$sha" >> $env:GITHUB_ENV
+          "ZIP_BYTES=$len" >> $env:GITHUB_ENV
+          "ASSET_DIGEST=$digest" >> $env:GITHUB_ENV
+          "ASSET_SIZE=$($asset.size)" >> $env:GITHUB_ENV
+          Write-Host "asset:      $($asset.name)"
+          Write-Host "size:       $len bytes"
+          Write-Host "digest:     $digest"
+          Write-Host "sha256:     $sha"
+          Write-Host "extracted:  $releaseDir"
+
+      - name: "Word law audit (tools/audit-words.ps1)"
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\audit-words.ps1 *>&1 | Tee-Object audit-words.log
+          exit $LASTEXITCODE
+
+      - name: Gate downloaded release bytes
+        shell: pwsh
+        env:
+          WAVE: ${{ steps.wave.outputs.wave }}
+        run: |
+          $gate = "tests\gate\gate-v$env:WAVE.ps1"
+          if (-not (Test-Path -LiteralPath $gate)) { Write-Error "gate script missing: $gate"; exit 1 }
+          powershell -ExecutionPolicy Bypass -File $gate -ReleaseDir "$env:RELEASE_DIR" -TbTest "$env:GITHUB_WORKSPACE\tests\harness\tbtest.exe" *>&1 | Tee-Object "gate-v$env:WAVE.log"
+          exit $LASTEXITCODE
+
+      - name: Ensure logs exist and stamp release facts
+        if: always()
+        shell: pwsh
+        env:
+          WAVE: ${{ steps.wave.outputs.wave }}
+        run: |
+          $gateLog = "gate-v$env:WAVE.log"
+          foreach ($f in @('audit-words.log', $gateLog)) {
+            if (-not (Test-Path $f)) { Set-Content $f "FATAL: the step produced no output" }
+          }
+          Add-Content $gateLog ("ZIP_SHA256=" + "$env:ZIP_SHA256")
+          Add-Content $gateLog ("ZIP_BYTES=" + "$env:ZIP_BYTES")
+          Add-Content $gateLog ("ASSET_DIGEST=" + "$env:ASSET_DIGEST")
+          Add-Content $gateLog ("ASSET_SIZE=" + "$env:ASSET_SIZE")
+
+      - name: Upload gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-v${{ steps.wave.outputs.wave }}-downloaded-bytes
+          if-no-files-found: ignore
+          path: |
+            audit-words.log
+            gate-v${{ steps.wave.outputs.wave }}.log
