@@ -64,7 +64,9 @@ endforeach()
 # json: fmt/min/get/keys + jwt decode - pure computation, no extra libs.
 # v0.31.0: wol (RI3 #238): magic packet over UDP broadcast - ws2_32 only;
 #   headless = "would send", never a real packet (power-family contract).
-foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol)
+# v0.40.0: cron (ROADMAP-V1 #6/RI3 #248): pure calendar math for cron
+#   expressions - no network, no files, no side effects.
+foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron)
     string(TOUPPER ${P} PU)
     add_library(${P} SHARED examples/plugin_${P}/${P}.c)
     target_compile_definitions(${P} PRIVATE ${PU}_BUILDING_DLL)

@@ -1,0 +1,9 @@
+{
+  "name": "cron",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "cron <min> <hour> <dom> <month> <dow> - humanize and list next runs",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["cron"]
+}

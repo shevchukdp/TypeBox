@@ -18,7 +18,8 @@
 # a lost literal.
 param(
     [string]$ExeDir,
-    [string]$TbTest
+    [string]$TbTest,
+    [int]$ExpectedPlugins = 19
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\lib\common.ps1')
@@ -117,9 +118,9 @@ try {
     $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
     Assert-Ok ($newCmd.Count -eq 0 -and $newNotepad.Count -eq 0) 'L9_zero_new_pid'
 
-    # L10 roster law: 19 shipped plugin dlls
+    # L10 roster law: expected shipped plugin dlls for this wave
     $dlls = @(Get-ChildItem -LiteralPath (Join-Path $ExeDir 'Plugins') -Filter *.dll -ErrorAction SilentlyContinue)
-    Assert-Ok ($dlls.Count -eq 19) 'L10_roster_19' ('got: ' + $dlls.Count)
+    Assert-Ok ($dlls.Count -eq $ExpectedPlugins) 'L10_roster' ('expected ' + $ExpectedPlugins + ', got: ' + $dlls.Count)
 }
 finally {
     Stop-Box $p
