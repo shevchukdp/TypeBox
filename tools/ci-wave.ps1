@@ -82,16 +82,21 @@ if ($failed) { exit 1 }
 # Commit the generated PNG on main pushes only (tag build keeps the tag tree).
 if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_REF -notmatch '^refs/tags/') {
     if (-not (Test-Path -LiteralPath $outPath)) { throw ('screenshot missing: ' + $outPath) }
-    & git -C $RepoRoot add -- $cfg.Out
-    & git -C $RepoRoot diff --cached --quiet
-    if ($LASTEXITCODE -ne 0) {
-        & git -C $RepoRoot -c user.name='TypeBox CI' -c user.email='typebox-ci@users.noreply.github.com' commit -m ('ci: wave shot ' + $wave + ' (' + $cfg.Word + '.png)')
-        if ($LASTEXITCODE -ne 0) { throw ('screenshot commit failed') }
-        & git -C $RepoRoot push origin HEAD:main
-        if ($LASTEXITCODE -ne 0) { throw ('screenshot push failed') }
-        Write-Host ('screenshot committed+pushed: ' + $cfg.Out)
+    & git -C $RepoRoot ls-files --error-unmatch -- $cfg.Out *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ('screenshot already tracked, skip commit: ' + $cfg.Out)
     } else {
-        Write-Host ('screenshot unchanged: ' + $cfg.Out)
+        & git -C $RepoRoot add -- $cfg.Out
+        & git -C $RepoRoot diff --cached --quiet
+        if ($LASTEXITCODE -ne 0) {
+            & git -C $RepoRoot -c user.name='TypeBox CI' -c user.email='typebox-ci@users.noreply.github.com' commit -m ('ci: wave shot ' + $wave + ' (' + $cfg.Word + '.png)')
+            if ($LASTEXITCODE -ne 0) { throw ('screenshot commit failed') }
+            & git -C $RepoRoot push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw ('screenshot push failed') }
+            Write-Host ('screenshot committed+pushed: ' + $cfg.Out)
+        } else {
+            Write-Host ('screenshot unchanged: ' + $cfg.Out)
+        }
     }
 }
 
