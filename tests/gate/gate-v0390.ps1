@@ -42,13 +42,30 @@ $vp = Start-Box $verBox
 if (-not $vp) { Write-Host 'FAIL: host did not come up for version pin'; Summarize-Stand 'gate-v0390' }
 $verLine = ''
 try {
-    if (Wait-LogLine $verBox 'TypeBox 0\.39\.0 started;' 8000) {
+    if (Wait-LogLine $verBox 'TypeBox \d+\.\d+\.\d+ started;' 8000) {
         $verLine = @(Read-BoxLog $verBox | Where-Object { $_ -match 'TypeBox .* started;' } |
                      Select-Object -First 1)
     }
 }
 finally {
     Stop-Box $vp
+}
+# Generic dispatch for newer tags: old release-gate workflow always invokes
+# gate-v0390.ps1, so detect the actual release version from the startup log and
+# forward to tests/gate/gate-vNNNN.ps1 (v0.39.0 keeps its original asserts).
+$verMatch = [regex]::Match((($verLine) -join ''), 'TypeBox (\d+\.\d+\.\d+) started;')
+if ($verMatch.Success -and $verMatch.Groups[1].Value -ne '0.39.0') {
+    $relVer = $verMatch.Groups[1].Value
+    $wave = 'v' + ($relVer -replace '\.', '')
+    $gateFile = Join-Path $PSScriptRoot ('gate-' + $wave + '.ps1')
+    if (-not (Test-Path -LiteralPath $gateFile)) {
+        Write-Host ('FAIL: no gate script for ' + $relVer + ': ' + $gateFile)
+        exit 2
+    }
+    Write-Host ('dispatch: release version ' + $relVer + ' -> gate-' + $wave + '.ps1')
+    $gateOut = & powershell -ExecutionPolicy Bypass -File $gateFile -ReleaseDir $ReleaseDir -TbTest $TbTest
+    $gateOut | ForEach-Object { Write-Host $_ }
+    exit $LASTEXITCODE
 }
 Assert-Ok ((($verLine) -join '') -match 'TypeBox 0\.39\.0 started;') 'v1_version_pin' ("got: " + (($verLine) -join ''))
 
