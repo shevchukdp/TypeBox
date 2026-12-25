@@ -130,17 +130,25 @@ Acceptance: suites run headless, disturb nothing, launch no real programs, leave
       row and RU report.
 - [x] Update this file, `RESEARCH_PLAN.md`, `ROADMAP-V1.md`.
 
-## Phase 3 - v0.40.0 "everyone"
+## Phase 3 - plugin ladder v0.40.0-v0.44.0 (agreed order)
 
-Roadmap row in `ROADMAP-V1.md` (v0.40.0).
+Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
 
-- [ ] **UIA provider** so NVDA/Recorder read the painted dropdown (ROADMAP #76 /
-      RI2 #184) - time-box a prototype with a real NVDA pass first; if it does not
-      fit the wave, split it honestly into v0.41 and ship the other two items.
-- [ ] **Font fallback cascade** `[Font] Cascade=` (CJK tofu fix, RI3 #217).
-- [ ] **Per-page language override** `[Language] Console=ru` (RI3 #222).
-- [ ] Same cycle: suite, regression, docs, composite shot (vision-read), release,
-      gate on downloaded bytes, archive, playbook journal row, RU report.
+- [x] **v0.40.0 `cron`** - cron 5/6-field expressions -> human words ("Mondays 03:00")
+      + next 1-10 local runs; names/ranges/lists/steps validation; ET rows; manifest
+      word `cron`; 20-plugin roster; CMake-integrated audit-words + wave_qa (suite
+      20/20 x2, regression 10/10), composite cron.png; release + downloaded-bytes gate
+      pending close.
+- [ ] **v0.41.0 `httpcode`** - 4xx/5xx explainer by code or words (offline table).
+- [ ] **v0.42.0 `cleantemp`** - temp inventory sizes + wipe behind danger-gate +
+      headless dry-run.
+- [ ] **v0.43.0 `du`** - directory top-N sizes, honest progress.
+- [ ] **v0.44.0 `port`** - TCP/UDP owning PID + `port kill N` danger-gate + headless
+      dry-run.
+- [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
+      move to a later wave after the plugin ladder.
+- [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),
+      release, gate on downloaded bytes, archive, playbook journal row, RU report.
 
 ## Phase 4 - v1.0.0 "platform"
 

@@ -21,7 +21,7 @@ repository, not into chat memory.
 | Release zip | `TypeBox-0.38.0-windows-x64.zip`, 1,957,279 B, sha256 `cf0d2b9d083ed402e0849d16eda85b8dcfe8ec43d3e44b03202828bbb172e4a7` | API digest + size match |
 | Release image | `first-run.png`, 133,767 B | API |
 | CI | `build` success on `main` and on tag `v0.38.0` (head_sha `3b73c4b`) | Actions API |
-| Roster | 19 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
+| Roster | 20 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
 | v0.39 oracle binary | `TypeBox-0.39.0-oracle.exe` 3,572,711 B, sha256 `2ab253c280ca68eab640167eab7d3672f61dba34d115d470bc9a971625663cc9` | branch `handoff-artifacts-2026-12-21` |
 | v0.39 oracle probes | `hygiene` doubleext/bidi/trusted, `trustedit`, `trustlamp`, `dangercheck` (`danger: v39 bcd=1 nsh=1 rgim=1 msix=1 evt=1 ben=0`), `--check-i18n` exit 0 | sandbox run 2026-12-21 |
 
@@ -115,7 +115,7 @@ gates):
 | DPI | 100 %, 150 %, 200 % (96/144/192) | row height from `ddrow` dump, never hardcode y |
 | UI languages | en, ru (gate); all 20 via `--check-i18n` | compiled literals must survive MSVC `/utf-8` |
 | Mode | headless (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`) | all automated suites; no real program launch |
-| Plugins | 19 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
+| Plugins | 20 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
 | Network | off by default | only user-typed network commands; gate must not require network |
 
 ## 6. Findings log (append-only)
@@ -131,6 +131,7 @@ gates):
 | 2026-12-22 | v0.39.0 | QA stand rebuilt in git: `tests/lib/common.ps1`, `tests/suites/test-v0390.ps1` (35 asserts), `tests/gate/gate-v0390.ps1`, `tests/regress/regress.ps1`; all scripts pure ASCII (PS 5.1 reads non-BOM as ANSI); suite/gate/regress runs pending a Windows box. | tests/README.md |
 | 2026-12-23 | v0.39.0 release | Windows CI `qa-v0390` run 51381362075 success: suite twice 35/35, regression 10/10; real PrintWindow captures composed into `docs/screenshots/trust.png`; tag v0.39.0 created on merge commit 729103e2bb34769212aa542a497f5d08e0c3cd9e; release id 494934742; tag build run 51389562843 success. First two `release-gate` attempts failed for workflow/gate defects, fixed forward: PR #3 created `build\` before `cl` (run 51411536957 failed C1083), PR #4 changed version pin to assert headless startup log `TypeBox 0.39.0 started;` because GUI-subsystem `--version` stdout capture in PowerShell was empty. Final gate on downloaded bytes run 51425462325 success: `gate-v0390 : 12/12`, `test-v0390 : 35/35`, `audit-words: OK`; zip 2023714 B sha256 c5494a941846afef0a714e547a84dbfe88f065e0c0b3b2287eeb2ef62eadcaac matches API digest; archive `/home/shdp/content/TypeBox-releases/v0.39.0/`. | runs 51381362075, 51411536957, 51425462325; gate-evidence-v0390-3 logs; release API id 494934742 |
 | 2026-12-23 | docs claims | README Docs index links completed; ROADMAP-V1 §1 refreshed with verified counts (31 slash commands, ~9.1k LOC, absent list) and §8 tests layout; TASKS/research/playbook journal updated. | PR #2 merge 88cb25062467d710880b12b32376681b0acdfac1, main build run 51432221241 success |
+| 2026-12-26 | v0.40.0 | cron plugin + manifest (`cron`, `words=1`), 20-plugin roster; CMake-integrated audit-words + wave_qa gate: configure audit-words OK, wave suite 20/20 x2, regression 10/10, composite cron.png committed from CI build run 51861889531; screenshot visually read (left PrintWindow console capture, right read-back answer + manifest/handled/plugdebug log evidence). | build run 51861889531 logs; tests/suites/test-v0400.ps1; docs/screenshots/cron.png sha256 3c222c02... |
 
 Template for new rows:
 

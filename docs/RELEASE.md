@@ -30,7 +30,7 @@ Related: [VERSIONING.md](VERSIONING.md) · [PROJECT_RULES.md](PROJECT_RULES.md) 
 ## 1. Local build
 
 CI builds the release with MSVC + CMake + Ninja (`windows-latest`, see
-`.github/workflows/build.yml`): host `src/main.cpp`, 19 plugins from
+`.github/workflows/build.yml`): host `src/main.cpp`, shipped plugins from
 `examples/plugin_*`, the skeleton smoke, `--test-settings`, the i18n render gate and
 `audit-words.ps1`. Do not rely only on a local MinGW build - build as CI does when
 possible.
@@ -99,14 +99,14 @@ a time, never launching real programs and never killing user processes.
 
 The gate runs on the downloaded release bytes in a fresh directory and covers:
 
-- API digest vs downloaded zip sha256/size; zip contains host + 19 plugin DLLs + docs;
+- API digest vs downloaded zip sha256/size; zip contains host + full shipped plugin roster + docs;
 - dry-run laws: power commands off (two-step `off 5` confirmation), WOL magic packet
   `would send`, scheduled timers `would run`, autostart/registry writes
   `would write/delete`; drags log `would drag:` only;
 - old contracts: `dd-title` (`TypeBoxDropDown|count|sel|top|row|...`, `|s=N`,
   `|g=N`), headless dialog log `[headless] dialog suppressed: <title>` (em-dash,
   UTF-8), `/plugdebug` prefix (`plugdebug: N | calc ok <hits>/<avg>ms et ...`, log
-  keeps the full 19-plugin roster), `/checkconfig` prefix (`checkconfig: ini ...`,
+  keeps the full shipped plugin roster), `/checkconfig` prefix (`checkconfig: ini ...`,
   append-only tail);
 - wave probes/asserts for the new features, plus zero-new-PID guards for
   `cmd`/`notepad` and fresh-dir check that no `TypeBox.ini` is written under headless;

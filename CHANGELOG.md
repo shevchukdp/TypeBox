@@ -3,6 +3,17 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.40.0] - 2026-12-26
+
+### Cron helper - type `cron 0 3 * * 1` for "Mondays 03:00" and the next five runs
+
+![cron](docs/screenshots/cron.png)
+
+- **Cron helper plugin** (ROADMAP-V1 §6, plugin ladder wave 1; RI3 #248) - `cron <min> <hour> <dom> <month> <dow>` turns a cron expression into plain words (`cron 0 3 * * 1` -> `Mondays 03:00`) and lists the next five local-time runs; `cron next <1-10> ...` picks how many runs to show. Month/day names (`jan`, `mon`), ranges (`1-5`), lists (`0,15,30,45`), steps (`*/15`) and six-field expressions with seconds first are accepted; bad fields answer with the offending field (`cron: minute: invalid value`). Pure calendar math - no files, no network, no scheduler, no side effects.
+- **Discoverability and word law** - ET rows live in the dropdown (`cron 0 3 * * 1`, `cron */5 * * * *`, `cron next 5 0 3 * * 1`, ...) and the sidecar manifest declares the unique word `cron` (`words=1`).
+- **20-plugin roster** - the zip now ships 20 DLLs including `cron.dll` + `cron.tbplugin.json`; `audit-words`, the wave suite (20 asserts x2), regression (10/10) and the downloaded-bytes gate cover the full roster.
+- **QA gate lives in the build graph** - `CMakeLists.txt` runs `audit-words` at configure time and a `wave_qa` target runs the wave suite twice, regression, and the composite screenshot inside the canonical MSVC build; `tests/shot-wave.ps1` composes a real PrintWindow capture plus the read-back answer and log evidence.
+
 ## [0.39.0] - 2026-12-22
 
 ### Lying file names get an anatomy warning, trusted folders earn a green light
