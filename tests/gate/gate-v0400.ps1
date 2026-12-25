@@ -68,7 +68,7 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Ok (-not (Test-Path -LiteralPath (Join-Path $box 'TypeBox.ini'))) 'L1_fresh_no_ini'
 
-    Assert-LogWait $box 'plugin manifest: cron ok \(words=1[ )]\)' 'L10_manifest_cron' 8000
+    Assert-LogWait $box 'plugin manifest: cron ok \(words=1[ )]' 'L10_manifest_cron' 8000
     Assert-Log $box 'FAULTED|plugin load failed|plugin manifest: .* collides|plugin manifest: .* needs TypeBox' 'L11_clean_boot' -Absent
 
     Tb $tb @('setmain', 'cal') | Out-Null
