@@ -119,7 +119,7 @@ try {
     Assert-Ok (Wait-Settings $tb) 'p1_settings_open' 'TypeBoxSettings window missing'
 
     Clear-BoxLog $box
-    $obzor = -join @([char]0x041E, [char]0x0431, [char]0x0437, [char]0x043E, [char]0x0432)
+    $obzor = -join @([char]0x041E, [char]0x0431, [char]0x0437, [char]0x043E, [char]0x0440)
     $label = Get-TbTextById $tb $idBrowse
     Assert-Ok ($label -eq $obzor) 'p1_button_label_ru' $label
 
