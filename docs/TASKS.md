@@ -145,7 +145,10 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
 - [x] **v0.41.0 `httpcode`** - 4xx/5xx explainer by code or words (offline table);
       ET rows; manifest word `httpcode`; 21-plugin roster; CI build run 51873214314
       success (suite 18/18 x2, regression 10/10), composite httpcode.png read;
-      release + downloaded-bytes gate pending close.
+      tag v0.41.0 (commit e03c072), release id 497905027, tag build 51875737938
+      success, gate on downloaded bytes 51876675375 success (gate-v0410 16/16 +
+      wave suite 18/18, zip 2108220 B sha256 d3dcb266..., archive at
+      /home/shdp/content/TypeBox-releases/v0.41.0/).
 - [ ] **v0.42.0 `cleantemp`** - temp inventory sizes + wipe behind danger-gate +
       headless dry-run.
 - [ ] **v0.43.0 `du`** - directory top-N sizes, honest progress.
@@ -223,7 +226,6 @@ cannot be done from inside a live OpenCode session and is the owner's task:
   35/35 twice + regression 10/10 in Windows CI, composite trust.png real captures,
   tag v0.39.0, release gate on downloaded bytes 12/12 + wave 35/35, archive and
   GATES-VERIFIED.txt in place.
-- `[x]` v0.40.0 release shipped 2026-12-26: cron plugin + manifest, 20-plugin roster,
-  audit-words + wave_qa CI gate, gate on downloaded bytes 16/16 + wave 20/20, archive
-  and GATES-VERIFIED.txt in place; v0.41 implementation green in CI, v0.42-v0.44 ladder
-  and Phase 4 remain planned.
+- `[x]` v0.40.0 release shipped 2026-12-26 (cron); `[x]` v0.41.0 release shipped 2026-12-26
+  (httpcode): both passed downloaded-bytes gates (16/16 waves 20/20 and 18/18), archives
+  and GATES-VERIFIED.txt in place; v0.42-v0.44 ladder and Phase 4 remain planned.
