@@ -357,6 +357,14 @@ try {
         throw 'suppressed click must leave the Action edit empty'
     }
 
+    # capture the suppressed line BEFORE the log is cleared for the roster phase
+    $rawSup = @(Read-BoxLog $box2)
+    $cleanSup = @()
+    foreach ($ln in $rawSup) {
+        $cleanSup += ($ln -replace '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[[A-Z]+\] ', '')
+    }
+    $suppressedLine = First-Line -Lines $cleanSup -Regex '^browse: \[headless\] dialog suppressed: \[Browse\] file chooser$'
+
     # close Settings, then take the roster evidence line
     Tb $tb2 @('okclick') | Out-Null
     Start-Sleep -Milliseconds 900
@@ -373,7 +381,6 @@ try {
     foreach ($ln in $raw2) {
         $clean2 += ($ln -replace '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[[A-Z]+\] ', '')
     }
-    $suppressedLine = First-Line -Lines $clean2 -Regex '^browse: \[headless\] dialog suppressed: \[Browse\] file chooser$'
     $pdLine = First-Line -Lines $clean2 -Regex '^/plugdebug: plugdebug: 24 \|'
 
     Stop-Box $proc2
