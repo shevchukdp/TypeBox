@@ -55,6 +55,14 @@ function Run-MainLine {
     Tb $TbTestPath @('mainkey', '13') | Out-Null
     Start-Sleep -Milliseconds 900
 }
+function Run-MainHex {
+    param([string]$TbTestPath, [string]$Line)
+    $bytes = [System.Text.Encoding]::Unicode.GetBytes($Line)
+    $hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    Tb $TbTestPath @('setmainhex', $hex) | Out-Null
+    Tb $TbTestPath @('mainkey', '13') | Out-Null
+    Start-Sleep -Milliseconds 900
+}
 function Write-BytesFile {
     param([string]$Path, [string]$Text)
     [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
@@ -117,7 +125,7 @@ try {
     $a2 = Get-MainAnswer $tb 'du: 4 file\(s\)'
     Assert-Ok ($a2 -eq 'du: 4 file(s), 16 byte(s) | top 5: sub 9, a.txt 7, sub/b.txt 5, sub/c.txt 3, sub/deep 1') 'du_depth2_nested_entries' $a2
 
-    Run-MainLine $tb ('du "' + $spaceDir + '" 1')
+    Run-MainHex $tb ('du "' + $spaceDir + '" 1')
     $a3 = Get-MainAnswer $tb 'du: 1 file\(s\)'
     Assert-Ok ($a3 -eq 'du: 1 file(s), 4 byte(s) | top 1: x.txt 4') 'du_quoted_path_with_space' $a3
 
