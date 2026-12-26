@@ -254,6 +254,9 @@ function Open-Settings {
     }
     Tb $TbTestPath @('setmain', '/config') | Out-Null
     Tb $TbTestPath @('mainkey', '13') | Out-Null
+    # the dialog + page construction happen asynchronously after the Enter key:
+    # give it a grace window before polling (the typed-line suite does the same)
+    Start-Sleep -Milliseconds 1000
     $sw = 0
     while ($sw -lt 20) {
         $s = Tb $TbTestPath @('settings')
