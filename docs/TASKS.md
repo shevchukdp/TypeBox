@@ -156,7 +156,9 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       build 51885004637 success, gate on downloaded bytes 51885850220 success
       (gate-v0420 16/16 + wave suite 20/20, zip 2185110 B sha256 52f54533..., archive
       at /home/shdp/content/TypeBox-releases/v0.42.0/).
-- [ ] **v0.43.0 `du`** - directory top-N sizes, honest progress.
+- [x] **v0.43.0 `du`** - directory top-N sizes, honest progress; ET rows; manifest
+      word `du`; 23-plugin roster; CI build run 51889479239 success (suite 21/21 x2,
+      regression 10/10), composite du.png read; release + downloaded-bytes gate pending close.
 - [ ] **v0.44.0 `port`** - TCP/UDP owning PID + `port kill N` danger-gate + headless
       dry-run.
 - [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
@@ -234,4 +236,4 @@ cannot be done from inside a live OpenCode session and is the owner's task:
 - `[x]` v0.40.0 release shipped 2026-12-26 (cron); `[x]` v0.41.0 release shipped 2026-12-26
   (httpcode); `[x]` v0.42.0 release shipped 2026-12-26 (cleantemp): all passed downloaded-bytes
   gates (16/16 + waves 20/20, 18/18, 20/20), archives and GATES-VERIFIED.txt in place;
-  v0.43-v0.44 ladder and Phase 4 remain planned.
+  v0.43 implementation green in CI, v0.44 ladder and Phase 4 remain planned.

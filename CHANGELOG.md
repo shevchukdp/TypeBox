@@ -3,6 +3,16 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.43.0] - 2026-12-26
+
+### Disk usage helper - size a folder offline and see its biggest entries
+
+![du](docs/screenshots/du.png)
+
+- **Disk usage plugin** (ROADMAP-V1 §6, plugin ladder wave 4; RI3 #233) - `du <dir> [depth]` scans a folder tree offline and read-only, answers with the total files and bytes, and lists the top entries at display depth `1..6` (default `1`; directories aggregate recursively). Quoted paths with spaces work, bad paths and depths get clear answers, and the scan is capped at 50000 files / depth 8 with an honest `(capped)` marker. No network, no writes, no side effects.
+- **Discoverability and word law** - ET rows (`du .`, `du . 1`, `du Plugins 1`) and sidecar manifest `du.tbplugin.json` declares the unique word `du` (`words=1`).
+- **23-plugin roster** - the zip now ships 23 DLLs; `audit-words` reports 49 unique words across 24 plugin owners (skeleton included, not in zip) and passes; wave suite 21/21 twice, regression 10/10, composite screenshot and downloaded-bytes gate cover the full roster.
+
 ## [0.42.0] - 2026-12-26
 
 ### Temp cleaner - inventory sizes, and a guarded wipe that never touches anything in headless mode

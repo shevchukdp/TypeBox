@@ -21,7 +21,7 @@ repository, not into chat memory.
 | Release zip | `TypeBox-0.38.0-windows-x64.zip`, 1,957,279 B, sha256 `cf0d2b9d083ed402e0849d16eda85b8dcfe8ec43d3e44b03202828bbb172e4a7` | API digest + size match |
 | Release image | `first-run.png`, 133,767 B | API |
 | CI | `build` success on `main` and on tag `v0.38.0` (head_sha `3b73c4b`) | Actions API |
-| Roster | 22 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
+| Roster | 23 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
 | v0.39 oracle binary | `TypeBox-0.39.0-oracle.exe` 3,572,711 B, sha256 `2ab253c280ca68eab640167eab7d3672f61dba34d115d470bc9a971625663cc9` | branch `handoff-artifacts-2026-12-21` |
 | v0.39 oracle probes | `hygiene` doubleext/bidi/trusted, `trustedit`, `trustlamp`, `dangercheck` (`danger: v39 bcd=1 nsh=1 rgim=1 msix=1 evt=1 ben=0`), `--check-i18n` exit 0 | sandbox run 2026-12-21 |
 
@@ -115,7 +115,7 @@ gates):
 | DPI | 100 %, 150 %, 200 % (96/144/192) | row height from `ddrow` dump, never hardcode y |
 | UI languages | en, ru (gate); all 20 via `--check-i18n` | compiled literals must survive MSVC `/utf-8` |
 | Mode | headless (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`) | all automated suites; no real program launch |
-| Plugins | 22 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
+| Plugins | 23 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
 | Network | off by default | only user-typed network commands; gate must not require network |
 
 ## 6. Findings log (append-only)
@@ -137,6 +137,7 @@ gates):
 | 2026-12-26 | v0.41.0 release | tag v0.41.0 on e03c072716678f4c8fb88c72639a1a322a6828d0; tag build 51875737938 success; release id 497905027; zip re-uploaded with cron.tbplugin.json + httpcode.tbplugin.json sidecars (2108220 B, sha256 d3dcb26643c6b4f04e898e052c33173e0936f4c8fb5ee666b5b9ba8f5ae01db3, API digest match); PNG httpcode.png asset 107087 B sha256 d5c6ec87...; downloaded-bytes gate release-gate run 51876675375 success: gate-v0410 16/16, wave test-v0410 18/18, audit-words OK; archive `/home/shdp/content/TypeBox-releases/v0.41.0/`. | release API id 497905027, run 51876675375, artifact 17884015925; archive GATES-VERIFIED.txt |
 | 2026-12-26 | v0.42.0 | cleantemp plugin + manifest (`cleantemp`, `words=1`), 22-plugin roster; CI build run 51882826331 success: audit-words OK (48 unique words / 23 owners), wave suite test-v0420 20/20 x2, regression 10/10, composite cleantemp.png committed (107994 B); visually read (left PrintWindow console capture shows inventory 235 files / 412466236 bytes, right answer `cleantemp: temp inventory: 235 file(s), 412466236 byte(s)` + manifest/handled/plugdebug log evidence); hardware gate/release pending. Lesson: Windows GetTempPathW prefers TMP env; suite pins both TEMP/TMP to its scratch temp folder. | build run 51882826331 logs; tests/suites/test-v0420.ps1; docs/screenshots/cleantemp.png sha256 fa7b5c9e... |
 | 2026-12-26 | v0.42.0 release | tag v0.42.0 on b6abf169dfa67338dd53eeeff7a1e6de0ebcd464; tag build 51885004637 success; release id 497966052; zip re-uploaded with cron/httpcode/cleantemp manifests (2185110 B, sha256 52f54533ef450da641fc23d43bec8c22972a588710d33e98e534760ca9af3158, API digest match); PNG cleantemp.png asset 107994 B sha256 fa7b5c9e...; downloaded-bytes gate release-gate run 51885850220 success: gate-v0420 16/16, wave test-v0420 20/20, audit-words OK; archive `/home/shdp/content/TypeBox-releases/v0.42.0/`. | release API id 497966052, run 51885850220, artifact 17886948688; archive GATES-VERIFIED.txt |
+| 2026-12-26 | v0.43.0 | du plugin + manifest (`du`, `words=1`), 23-plugin roster; CI build run 51889479239 success: audit-words OK (49 unique words / 24 owners), wave suite test-v0430 21/21 x2, regression 10/10, composite du.png committed (107731 B); visually read (left PrintWindow console capture, right answer `du: 27 file(s), 2935350 byte(s) | top 5: units.dll 168448, weather.dll 166400, cliphist.dll 144896, cleantemp.dll 141824, du.dll 141312` + manifest/handled/plugdebug log evidence); hardware gate/release pending. Lesson: PowerShell 5.1 strips inner quotes from native argv, so the quoted space-path case is delivered through setmainhex. | build run 51889479239 logs; tests/suites/test-v0430.ps1; docs/screenshots/du.png sha256 114b6868... |
 
 Template for new rows:
 

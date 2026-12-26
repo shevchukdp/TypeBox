@@ -25,6 +25,9 @@ tests/
   suites/test-v0420.ps1    v0.42.0 "cleantemp" wave suite - 20 asserts (confirm+headless wipe)
   gate/gate-v0420.ps1      release-bytes gate: version pin + roster 22 + manifest +
                           carried laws + the wave suite on downloaded bytes
+  suites/test-v0430.ps1    v0.43.0 "du" wave suite - 21 asserts (totals/top-N/quoted paths/validation)
+  gate/gate-v0430.ps1      release-bytes gate: version pin + roster 23 + manifest +
+                          carried laws + the wave suite on downloaded bytes
   ../tests/shot-wave.ps1   generic two-panel composite shot (PrintWindow capture
                           + read-back answer + log evidence)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
@@ -50,9 +53,9 @@ path; `-TbTest` overrides).
 ## Run
 
 ```
-powershell -ExecutionPolicy Bypass -File tests\suites\test-v0420.ps1 [-ExeDir build]
+powershell -ExecutionPolicy Bypass -File tests\suites\test-v0430.ps1 [-ExeDir build]
 powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1   [-ExeDir build]
-powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0420.ps1   -ReleaseDir <extracted zip>
+powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0430.ps1   -ReleaseDir <extracted zip>
 # gate-v0390.ps1 dispatches newer tags to gate-vNNNN by startup-log version
 ```
 

@@ -483,6 +483,7 @@ is the classic minimal one).
 | `cron` (v0.40) | `cron <min> <hour> <dom> <month> <dow>` / `cron next <1-10> ...` — pure calendar math: human description (`Mondays 03:00`) + next runs; names/ranges/lists/steps, six fields take seconds first; no network/files/timers | — |
 | `httpcode` (v0.41) | `httpcode <code>` / `httpcode <words>` — offline 4xx/5xx explainer table by code or case-insensitive title words; validation errors; no network/files | — |
 | `cleantemp` (v0.42) | `cleantemp` / `cleantemp list` temp inventory file count + bytes · `cleantemp wipe` guarded by two presses within `WarnSec` then cleans temp files · `cleantemp cancel` clears pending confirm — with `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) wipe never deletes and answers `cleantemp: [headless] would clean N file(s), B byte(s)` | `[CleanTemp] Confirm=1`, `WarnSec=60` (5..300) |
+| `du` (v0.43) | `du <dir> [depth]` offline read-only directory scan: `du: N file(s), B byte(s) | top K: name size, ...`; depth 1..6 default 1; quoted paths with spaces accepted; scan capped at 50000 files / depth 8 with `(capped)` marker | — |
 
 `Popup=0` = no MessageBox, the answer goes to the console + clipboard only;
 `CopyResult=0` = nothing lands on the clipboard; `[Vol] Step` = media-key taps per
