@@ -137,8 +137,11 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
 - [x] **v0.40.0 `cron`** - cron 5/6-field expressions -> human words ("Mondays 03:00")
       + next 1-10 local runs; names/ranges/lists/steps validation; ET rows; manifest
       word `cron`; 20-plugin roster; CMake-integrated audit-words + wave_qa (suite
-      20/20 x2, regression 10/10), composite cron.png; release + downloaded-bytes gate
-      pending close.
+      20/20 x2, regression 10/10), composite cron.png; tag v0.40.0 (commit
+      576ff99), release id 497838752, tag build 51865825451 success, gate on
+      downloaded bytes 51867647270 success (gate-v0400 16/16 + wave suite 20/20,
+      zip 2049422 B sha256 00dba128..., archive at
+      /home/shdp/content/TypeBox-releases/v0.40.0/).
 - [ ] **v0.41.0 `httpcode`** - 4xx/5xx explainer by code or words (offline table).
 - [ ] **v0.42.0 `cleantemp`** - temp inventory sizes + wipe behind danger-gate +
       headless dry-run.
@@ -217,6 +220,6 @@ cannot be done from inside a live OpenCode session and is the owner's task:
   35/35 twice + regression 10/10 in Windows CI, composite trust.png real captures,
   tag v0.39.0, release gate on downloaded bytes 12/12 + wave 35/35, archive and
   GATES-VERIFIED.txt in place.
-- `[!]` v0.40.0 / v1.0.0: v0.39 is released; Phase 3/Phase 4 remain planned on top
-  of shipped v0.39.0 (v0.40 UIA prototype can be researched in parallel in
-  `RESEARCH_PLAN.md`).
+- `[x]` v0.40.0 release shipped 2026-12-26: cron plugin + manifest, 20-plugin roster,
+  audit-words + wave_qa CI gate, gate on downloaded bytes 16/16 + wave 20/20, archive
+  and GATES-VERIFIED.txt in place; v0.41-v0.44 plugin ladder and Phase 4 remain planned.
