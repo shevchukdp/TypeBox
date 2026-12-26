@@ -3,6 +3,17 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.41.0] - 2026-12-26
+
+### HTTP status helper - type `httpcode 404` or `httpcode bad gateway` for an offline explanation
+
+![httpcode](docs/screenshots/httpcode.png)
+
+- **HTTP status helper plugin** (ROADMAP-V1 §6, plugin ladder wave 2) - `httpcode <code>` explains any of the embedded 4xx/5xx HTTP statuses (`httpcode 404` -> `404 Not Found - the requested resource could not be found`), and `httpcode <words>` finds the code by name (`httpcode bad gateway` -> `502 Bad Gateway`, `httpcode not found` -> `404 Not Found`). All matching is case-insensitive against the embedded offline table.
+- **Clear validation** - codes outside 400-599 answer `httpcode: code must be a 4xx or 5xx HTTP status`; unknown codes answer `is not in the offline 4xx/5xx table`; unknown words answer `no match for '...' in offline 4xx/5xx table`; bare `httpcode` prints usage. No network, no files, no side effects.
+- **Discoverability and word law** - ET rows (`httpcode 404`, `httpcode 401`, `httpcode 500`, `httpcode 503`, `httpcode bad gateway`) and the sidecar manifest `httpcode.tbplugin.json` declares the unique word `httpcode` (`words=1`).
+- **21-plugin roster** - the zip now ships 21 DLLs; `audit-words` reports 47 unique words across 22 plugin owners (skeleton included, not in zip) and passes; wave suite 18/18 twice, regression 10/10, composite screenshot and downloaded-bytes gate cover the full roster.
+
 ## [0.40.0] - 2026-12-26
 
 ### Cron helper - type `cron 0 3 * * 1` for "Mondays 03:00" and the next five runs

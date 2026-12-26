@@ -21,7 +21,7 @@ repository, not into chat memory.
 | Release zip | `TypeBox-0.38.0-windows-x64.zip`, 1,957,279 B, sha256 `cf0d2b9d083ed402e0849d16eda85b8dcfe8ec43d3e44b03202828bbb172e4a7` | API digest + size match |
 | Release image | `first-run.png`, 133,767 B | API |
 | CI | `build` success on `main` and on tag `v0.38.0` (head_sha `3b73c4b`) | Actions API |
-| Roster | 20 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
+| Roster | 21 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
 | v0.39 oracle binary | `TypeBox-0.39.0-oracle.exe` 3,572,711 B, sha256 `2ab253c280ca68eab640167eab7d3672f61dba34d115d470bc9a971625663cc9` | branch `handoff-artifacts-2026-12-21` |
 | v0.39 oracle probes | `hygiene` doubleext/bidi/trusted, `trustedit`, `trustlamp`, `dangercheck` (`danger: v39 bcd=1 nsh=1 rgim=1 msix=1 evt=1 ben=0`), `--check-i18n` exit 0 | sandbox run 2026-12-21 |
 
@@ -115,7 +115,7 @@ gates):
 | DPI | 100 %, 150 %, 200 % (96/144/192) | row height from `ddrow` dump, never hardcode y |
 | UI languages | en, ru (gate); all 20 via `--check-i18n` | compiled literals must survive MSVC `/utf-8` |
 | Mode | headless (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`) | all automated suites; no real program launch |
-| Plugins | 20 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
+| Plugins | 21 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
 | Network | off by default | only user-typed network commands; gate must not require network |
 
 ## 6. Findings log (append-only)
@@ -133,6 +133,7 @@ gates):
 | 2026-12-23 | docs claims | README Docs index links completed; ROADMAP-V1 §1 refreshed with verified counts (31 slash commands, ~9.1k LOC, absent list) and §8 tests layout; TASKS/research/playbook journal updated. | PR #2 merge 88cb25062467d710880b12b32376681b0acdfac1, main build run 51432221241 success |
 | 2026-12-26 | v0.40.0 | cron plugin + manifest (`cron`, `words=1`), 20-plugin roster; CMake-integrated audit-words + wave_qa gate: configure audit-words OK, wave suite 20/20 x2, regression 10/10, composite cron.png committed from CI build run 51861889531; screenshot visually read (left PrintWindow console capture, right read-back answer + manifest/handled/plugdebug log evidence). | build run 51861889531 logs; tests/suites/test-v0400.ps1; docs/screenshots/cron.png sha256 3c222c02... |
 | 2026-12-26 | v0.40.0 release | tag v0.40.0 on 576ff99adc496e093779d520f0718eb09dad2662; tag build 51865825451 success; release id 497838752; zip asset re-uploaded with cron.tbplugin.json sidecar (2049422 B, sha256 00dba1287c6dba2d2d13451eb367ddef4649af9450ea78f368f37241cf049169, API digest match); PNG cron.png asset 102972 B sha256 e374155b...; downloaded-bytes gate release-gate run 51867647270 success: gate-v0400 16/16, wave test-v0400 20/20, audit-words OK; archive `/home/shdp/content/TypeBox-releases/v0.40.0/`. Lessons: PAT lacked workflow scope so build.yml frozen and gates wired via CMake configure/wave_qa; old release-gate workflow invokes gate-v0390.ps1 which dispatches newer tags by startup-log version; tag zip lacked sidecar manifest so asset was re-uploaded corrected before gate. | release API id 497838752, run 51867647270, artifact 17879877698; archive GATES-VERIFIED.txt |
+| 2026-12-26 | v0.41.0 | httpcode plugin + manifest (`httpcode`, `words=1`), 21-plugin roster; CI build run 51873214314 success: audit-words OK (47 unique words / 22 owners), wave suite test-v0410 18/18 x2, regression 10/10, composite httpcode.png committed (107087 B); visually read (left PrintWindow console capture, right answer `httpcode: 404 Not Found - ...` + manifest/handled/plugdebug log evidence). Hardware gate/release pending. | build run 51873214314 logs; tests/suites/test-v0410.ps1; docs/screenshots/httpcode.png sha256 d5c6ec87... |
 
 Template for new rows:
 

@@ -78,6 +78,10 @@
 |---|
 | ![cron](docs/screenshots/cron.png) |
 
+| `httpcode 404` or `httpcode bad gateway` explains HTTP errors offline — the v0.41 httpcode wave |
+|---|
+| ![httpcode](docs/screenshots/httpcode.png) |
+
 ## Why TypeBox
 
 | | **TypeBox** | TypeAndRun | PowerToys Run | Flow Launcher |
@@ -92,9 +96,13 @@
 
 TypeBox keeps the soul of TypeAndRun (aliases, `%s`, `%TYPEBOXDIR%`, history, undo, sounds, INI) and takes the quick-launch UX from PowerToys Run / Flow Launcher / Raycast.
 
-## Working today (v0.40.0)
+## Working today (v0.41.0)
 
-Everything below ships in **[v0.40.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages, and v0.39 makes the launcher **trust with open eyes** - lying file names get an anatomy warning, trusted folders burn a green lamp, and the danger list grew teeth, and v0.40 starts the plugin ladder with the **cron helper** - cron expressions become plain words plus the next runs). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave, v0.39 the trust wave, v0.40 the cron wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+Everything below ships in **[v0.41.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages, and v0.39 makes the launcher **trust with open eyes** - lying file names get an anatomy warning, trusted folders burn a green lamp, and the danger list grew teeth, and v0.40 starts the plugin ladder with the **cron helper** - cron expressions become plain words plus the next runs, and v0.41 adds the **HTTP status helper** - `httpcode 404` or `httpcode bad gateway` explains HTTP errors offline). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave, v0.39 the trust wave, v0.40 the cron wave, v0.41 the httpcode wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+
+**HTTP status helper (v0.41)**
+
+- **`httpcode`** - type `httpcode 404` and read **404 Not Found - the requested resource could not be found**; `httpcode bad gateway` finds **502 Bad Gateway**, `httpcode not found` finds **404 Not Found**. Codes outside the embedded 4xx/5xx table answer with a clear validation line; no network, no files, no side effects.
 
 **Cron helper (v0.40)**
 
@@ -236,7 +244,7 @@ Everything below ships in **[v0.40.0](https://github.com/shevchukdp/TypeBox/rele
   plus a one-line `maybe '…'` fix; duplicate alias names counted, every finding logged
 - **Keystroke perf track** (first ROADMAP-V1 §4b item) — the suggestion list rescans only when the
   caret word actually changes; an identical keystroke reuses the cached list instead of re-asking
-  all 20 plugins for ET rows
+  all 21 plugins for ET rows
 
 **Wake-on-LAN + the word law (v0.31)**
 
@@ -248,7 +256,7 @@ Everything below ships in **[v0.40.0](https://github.com/shevchukdp/TypeBox/rele
 - **Power-family safety, same contract as `off`**: under `TYPEBOX_HEADLESS=1` the packet is
   NEVER put on the wire — the answer is `wol: [headless] would send magic packet to
   AA:BB:CC:DD:EE:FF via 255.255.255.255:9 (3 packets)`, so test suites can never wake anything
-- **The word law** — every command word across the host and all 20 plugins is globally unique,
+- **The word law** — every command word across the host and all 21 plugins is globally unique,
   asserted by `tools/audit-words.ps1` as a hard build gate (the v0.30.0 shadowing bug is now
   structurally impossible); first act of the law: taskman's `restart <proc>` became
   **`relaunch`** — `restart` belongs to `off.dll` alone (off.dll keeps the reboot word)
@@ -402,7 +410,7 @@ The full backlog of 50+ vetted ideas lives in [docs/ROADMAP-50.md](docs/ROADMAP-
 **Install:** download `TypeBox-<version>-windows-x64.zip` from the
 [releases page](https://github.com/shevchukdp/TypeBox/releases), unzip anywhere, run
 `TypeBox.exe`. No installer, no registry, no `%APPDATA%` — the portable `Plugins\` with all
-**20 plugins** ships inside the zip, ready to use.
+**21 plugins** ships inside the zip, ready to use.
 
 **Update:** type `/update` in the console — the one command that talks to the release API (never
 at startup, never on a timer unless you flip `[Update] CheckOnStart`). It reports the latest
@@ -418,7 +426,7 @@ The schema is compatible with the legacy `TypeAndRun.ini` (sections `[HotKey]`, 
 
 ## Plugins
 
-**20 plugins ship ready-to-use** in the portable `Plugins\` folder, built on the
+**21 plugins ship ready-to-use** in the portable `Plugins\` folder, built on the
 **TypeAndRun-compatible ABI** (`Load/Unload/GetInfo/GetCount/GetString/RunString → TExec`) —
 legacy TypeAndRun plugin DLLs drop in too:
 
@@ -435,6 +443,7 @@ legacy TypeAndRun plugin DLLs drop in too:
 **todo** (`todo buy milk tomorrow 18:00`) · **json** (`json fmt`, `json get a.b[2]`, `jwt`) ·
 **wol** (`wol <MAC|name> [host [port]]` magic packet, `[Wol]` presets — dry-run under headless) ·
 **cron** (`cron 0 3 * * 1` → Mondays 03:00 + next five runs, `cron next 5 ...`) ·
+**httpcode** (`httpcode 404`, `httpcode bad gateway` — offline HTTP status explainer) ·
 plus the calculator example ([`examples/plugin_calc/calc.c`](examples/plugin_calc/calc.c)).
 
 Settings → Plugins is a **checklist**: click any plugin to turn it off (or back on), persisted to
@@ -452,7 +461,7 @@ each checked against the host implementation.
 ## Building
 
 The canonical build (what CI runs on `windows-latest`): CMake + Ninja, MSVC or MinGW-w64 —
-it builds `TypeBox.exe` **and all 20 plugin DLLs**:
+it builds `TypeBox.exe` **and all 21 plugin DLLs**:
 
 ```
 cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release

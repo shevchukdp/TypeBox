@@ -41,7 +41,7 @@ exports are not decorated for the host's `GetProcAddress` probes.
 
 ## Word law
 
-Pick a command word no one owns: check the 20 shipped plugins
+Pick a command word no one owns: check the 21 shipped plugins
 (`tools/audit-words.ps1` prints the roster; run it - CI runs it too) and
 the host words `/help /stats /plugdebug /reload /reread /settings /exit
 /timers`. Declare your words in the sidecar `<name>.tbplugin.json`

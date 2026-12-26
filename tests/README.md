@@ -19,6 +19,9 @@ tests/
   suites/test-v0400.ps1    v0.40.0 "cron" wave suite - 20 asserts
   gate/gate-v0400.ps1      release-bytes gate: version pin + roster 20 + manifest +
                           carried laws + the wave suite on downloaded bytes
+  suites/test-v0410.ps1    v0.41.0 "httpcode" wave suite - 18 asserts
+  gate/gate-v0410.ps1      release-bytes gate: version pin + roster 21 + manifest +
+                          carried laws + the wave suite on downloaded bytes
   ../tests/shot-wave.ps1   generic two-panel composite shot (PrintWindow capture
                           + read-back answer + log evidence)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
@@ -44,9 +47,9 @@ path; `-TbTest` overrides).
 ## Run
 
 ```
-powershell -ExecutionPolicy Bypass -File tests\suites\test-v0400.ps1 [-ExeDir build]
+powershell -ExecutionPolicy Bypass -File tests\suites\test-v0410.ps1 [-ExeDir build]
 powershell -ExecutionPolicy Bypass -File tests\regress\regress.ps1   [-ExeDir build]
-powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0400.ps1   -ReleaseDir <extracted zip>
+powershell -ExecutionPolicy Bypass -File tests\gate\gate-v0410.ps1   -ReleaseDir <extracted zip>
 # gate-v0390.ps1 dispatches newer tags to gate-vNNNN by startup-log version
 ```
 
