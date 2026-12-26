@@ -81,7 +81,9 @@ endforeach()
 #   headless = "would send", never a real packet (power-family contract).
 # v0.40.0: cron (ROADMAP-V1 #6/RI3 #248): pure calendar math for cron
 #   expressions - no network, no files, no side effects.
-foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron)
+# v0.41.0: httpcode (ROADMAP-V1 #6, plugin ladder wave 2): offline 4xx/5xx
+#   explainer table - no network, no files, no side effects.
+foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode)
     string(TOUPPER ${P} PU)
     add_library(${P} SHARED examples/plugin_${P}/${P}.c)
     target_compile_definitions(${P} PRIVATE ${PU}_BUILDING_DLL)
@@ -100,12 +102,13 @@ target_link_libraries(nettools PRIVATE winhttp iphlpapi ws2_32)
 target_link_libraries(off      PRIVATE advapi32 powrprof)
 target_link_libraries(wol      PRIVATE ws2_32)
 target_include_directories(cron PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(httpcode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # CI wave QA gate: runs the current wave suite twice, regression, and the
 # composite screenshot inside the canonical MSVC build run (workflow YAML is
 # frozen; the gate lives in the build graph instead). Skipped on local builds.
 if(MSVC AND DEFINED ENV{GITHUB_ACTIONS})
-    set(TB_ROSTER_NAMES calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron)
+    set(TB_ROSTER_NAMES calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode)
     list(LENGTH TB_ROSTER_NAMES TB_ROSTER_COUNT)
     add_custom_target(wave_qa ALL
         COMMAND powershell -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/ci-wave.ps1"

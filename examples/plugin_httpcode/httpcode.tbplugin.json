@@ -1,0 +1,9 @@
+{
+  "name": "httpcode",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "httpcode <code> | httpcode <words> - offline HTTP 4xx/5xx explainer",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["httpcode"]
+}
