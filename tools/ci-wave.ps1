@@ -19,6 +19,7 @@ function Get-WaveConfig {
         'v0400' { return @{ Word = 'cron'; Cmd = 'cron 0 3 * * 1'; Headline = 'cron wave - Mondays 03:00 plus next 5 runs'; Out = 'docs/screenshots/cron.png' } }
         'v0410' { return @{ Word = 'httpcode'; Cmd = 'httpcode 404'; Headline = 'httpcode wave - 404 Not Found explained offline'; Out = 'docs/screenshots/httpcode.png' } }
         'v0420' { return @{ Word = 'cleantemp'; Cmd = 'cleantemp list'; Headline = 'cleantemp wave - temp inventory sizes plus guarded wipe'; Out = 'docs/screenshots/cleantemp.png' } }
+        'v0430' { return @{ Word = 'du'; Cmd = 'du Plugins 1'; Headline = 'du wave - directory sizes top-N entries, offline read-only scan'; Out = 'docs/screenshots/du.png' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }

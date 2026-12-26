@@ -1,0 +1,9 @@
+{
+  "name": "du",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "du <dir> [depth] - offline directory sizes, top-N entries",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["du"]
+}
