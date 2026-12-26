@@ -3,6 +3,16 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.44.0] - 2026-12-26
+
+### Port helper - find what owns a TCP/UDP port offline, and kill it behind a two-press confirm
+
+![port](docs/screenshots/port.png)
+
+- **Port helper plugin** (ROADMAP-V1 §6, plugin ladder wave 5; Flow portviewer) - `port` lists bound TCP listeners and UDP endpoints with port and owning PID; `port <N>` resolves the owning PID(s) for local port N offline through Windows iphlpapi tables (`GetExtendedTcpTable` / `GetExtendedUdpTable`), no packets sent. `port kill <N>` asks for the same line twice within 60 seconds, then kills the owning PID(s); when `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) no process is touched and it answers `port: [headless] would kill pid=... on port N`. `port cancel` clears a pending confirm, `[Port] Confirm=0` skips the two-press gate, and invalid ports answer `port: port must be 1-65535`.
+- **Discoverability and word law** - ET rows (`port 80`, `port kill 80`, `port cancel`) and sidecar manifest `port.tbplugin.json` declares the unique word `port` (`words=1`).
+- **24-plugin roster** - the zip now ships 24 DLLs; `audit-words` reports 50 unique words across 25 plugin owners (skeleton included, not in zip) and passes; wave suite 30/30 twice, regression 10/10, composite screenshot and downloaded-bytes gate cover the full roster.
+
 ## [0.43.0] - 2026-12-26
 
 ### Disk usage helper - size a folder offline and see its biggest entries

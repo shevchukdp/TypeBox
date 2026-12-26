@@ -21,7 +21,7 @@ repository, not into chat memory.
 | Release zip | `TypeBox-0.38.0-windows-x64.zip`, 1,957,279 B, sha256 `cf0d2b9d083ed402e0849d16eda85b8dcfe8ec43d3e44b03202828bbb172e4a7` | API digest + size match |
 | Release image | `first-run.png`, 133,767 B | API |
 | CI | `build` success on `main` and on tag `v0.38.0` (head_sha `3b73c4b`) | Actions API |
-| Roster | 23 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
+| Roster | 24 plugins shipped in the zip (skeleton not in zip), 20 UI languages | build.yml / README |
 | v0.39 oracle binary | `TypeBox-0.39.0-oracle.exe` 3,572,711 B, sha256 `2ab253c280ca68eab640167eab7d3672f61dba34d115d470bc9a971625663cc9` | branch `handoff-artifacts-2026-12-21` |
 | v0.39 oracle probes | `hygiene` doubleext/bidi/trusted, `trustedit`, `trustlamp`, `dangercheck` (`danger: v39 bcd=1 nsh=1 rgim=1 msix=1 evt=1 ben=0`), `--check-i18n` exit 0 | sandbox run 2026-12-21 |
 
@@ -115,7 +115,7 @@ gates):
 | DPI | 100 %, 150 %, 200 % (96/144/192) | row height from `ddrow` dump, never hardcode y |
 | UI languages | en, ru (gate); all 20 via `--check-i18n` | compiled literals must survive MSVC `/utf-8` |
 | Mode | headless (`TYPEBOX_HEADLESS=1`, `TB_QUIET=1`) | all automated suites; no real program launch |
-| Plugins | 23 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
+| Plugins | 24 shipped DLLs + local skeleton for manifest tests | pristine snapshot before manifest probes |
 | Network | off by default | only user-typed network commands; gate must not require network |
 
 ## 6. Findings log (append-only)
@@ -139,6 +139,7 @@ gates):
 | 2026-12-26 | v0.42.0 release | tag v0.42.0 on b6abf169dfa67338dd53eeeff7a1e6de0ebcd464; tag build 51885004637 success; release id 497966052; zip re-uploaded with cron/httpcode/cleantemp manifests (2185110 B, sha256 52f54533ef450da641fc23d43bec8c22972a588710d33e98e534760ca9af3158, API digest match); PNG cleantemp.png asset 107994 B sha256 fa7b5c9e...; downloaded-bytes gate release-gate run 51885850220 success: gate-v0420 16/16, wave test-v0420 20/20, audit-words OK; archive `/home/shdp/content/TypeBox-releases/v0.42.0/`. | release API id 497966052, run 51885850220, artifact 17886948688; archive GATES-VERIFIED.txt |
 | 2026-12-26 | v0.43.0 | du plugin + manifest (`du`, `words=1`), 23-plugin roster; CI build run 51889479239 success: audit-words OK (49 unique words / 24 owners), wave suite test-v0430 21/21 x2, regression 10/10, composite du.png committed (107731 B); visually read (left PrintWindow console capture, right answer `du: 27 file(s), 2935350 byte(s) | top 5: units.dll 168448, weather.dll 166400, cliphist.dll 144896, cleantemp.dll 141824, du.dll 141312` + manifest/handled/plugdebug log evidence); hardware gate/release pending. Lesson: PowerShell 5.1 strips inner quotes from native argv, so the quoted space-path case is delivered through setmainhex. | build run 51889479239 logs; tests/suites/test-v0430.ps1; docs/screenshots/du.png sha256 114b6868... |
 | 2026-12-26 | v0.43.0 release | tag v0.43.0 on 0bc7231a0e3315a18cf5ac1e3858f91bc9289336; tag build 51890370817 success; release id 497999169; zip re-uploaded with cron/httpcode/cleantemp/du manifests (2261684 B, sha256 97542d67e095944bc4bbcdbbe543169b66410ac7c535c3b82eb4d11665c487f4, API digest match; 54 zip entries, zip test ok); PNG du.png asset 107731 B sha256 114b6868...; downloaded-bytes gate release-gate run 51890740578 success: gate-v0430 16/16, wave test-v0430 21/21, audit-words OK; archive `/home/shdp/content/TypeBox-releases/v0.43.0/`. | release API id 497999169, run 51890740578, artifact 17889777120; archive GATES-VERIFIED.txt |
+| 2026-12-26 | v0.44.0 | port plugin + manifest (`port`, `words=1`), 24-plugin roster; CI build run 51893741610 success: audit-words OK (50 unique words / 25 owners), wave suite test-v0440 30/30 x2, regression 10/10, composite port.png committed (115804 B); visually read (left PrintWindow console capture, right answer `port: 36 socket(s): TCP 22 pid=3848, TCP 53 pid=3724, UDP 53 pid=3724, TCP 80 pid=4, UDP 123 pid=3908, TCP 135 pid=1076, UDP 137 pid=4, UDP 138 pid=4, TCP 139 pid=4, TCP 445 pid=4, TCP 1801 pid=3920, TCP 2103 pid=3920 (+24 more)` + manifest/handled/plugdebug log evidence); hardware gate/release pending. Lesson: loopback TCP listener in suite proves owning PID via GetExtendedTcpTable; headless kill dry-run keeps listener alive. | build run 51893741610 logs; tests/suites/test-v0440.ps1; docs/screenshots/port.png sha256 95350325... |
 
 Template for new rows:
 

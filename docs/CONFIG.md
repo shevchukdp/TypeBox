@@ -484,6 +484,7 @@ is the classic minimal one).
 | `httpcode` (v0.41) | `httpcode <code>` / `httpcode <words>` — offline 4xx/5xx explainer table by code or case-insensitive title words; validation errors; no network/files | — |
 | `cleantemp` (v0.42) | `cleantemp` / `cleantemp list` temp inventory file count + bytes · `cleantemp wipe` guarded by two presses within `WarnSec` then cleans temp files · `cleantemp cancel` clears pending confirm — with `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) wipe never deletes and answers `cleantemp: [headless] would clean N file(s), B byte(s)` | `[CleanTemp] Confirm=1`, `WarnSec=60` (5..300) |
 | `du` (v0.43) | `du <dir> [depth]` offline read-only directory scan: `du: N file(s), B byte(s) | top K: name size, ...`; depth 1..6 default 1; quoted paths with spaces accepted; scan capped at 50000 files / depth 8 with `(capped)` marker | — |
+| `port` (v0.44) | `port` lists bound TCP/UDP sockets with port + owning PID · `port <N>` resolves owning PID(s) for local port N via iphlpapi tables · `port kill <N>` guarded by two presses within `WarnSec` then kills owning PID(s) · `port cancel` clears pending confirm — with `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) kill never touches a process and answers `port: [headless] would kill pid=... on port N` | `[Port] Confirm=1`, `WarnSec=60` (5..300) |
 
 `Popup=0` = no MessageBox, the answer goes to the console + clipboard only;
 `CopyResult=0` = nothing lands on the clipboard; `[Vol] Step` = media-key taps per

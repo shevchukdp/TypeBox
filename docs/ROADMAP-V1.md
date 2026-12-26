@@ -1,9 +1,9 @@
 # TypeBox — the road to v1.0 and v1.5
 
-Research + master plan, 2026-11-18. Baseline: **v0.43.0 shipped 2026-12-26** (23 plugins;
-du wave: offline read-only directory totals + top-N entries, sidecar manifest, 23-dll roster); previous v0.42.0
+Research + master plan, 2026-11-18. Baseline: **v0.44.0 shipped 2026-12-26** (24 plugins;
+port wave: TCP/UDP owning PID lookup via iphlpapi + guarded kill with headless dry-run, sidecar manifest, 24-dll roster); previous v0.43.0
 shipped 2026-12-26.
-Status 2026-12-26: v0.43.0 "du" is plugin ladder wave 4 (agreed ladder: cron -> httpcode -> cleantemp -> du -> port);
+Status 2026-12-26: v0.44.0 "port" is plugin ladder wave 5 (agreed ladder complete: cron -> httpcode -> cleantemp -> du -> port);
 the QA stand (`tests/`) is rebuilt, CMake-integrated (audit-words + wave_qa) and back in git.
 Companion docs: [ROADMAP-50.md](ROADMAP-50.md) (item backlog #1–300),
 [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md) (audit + v0.39 recovery spec + transfer checklist),
@@ -29,9 +29,9 @@ theme studio (`themes\*.theme.ini`), drop-down suggestions + fuzzy + frecency
 `su` elevation, danger-confirm + ClickFix payload guard, `pos` docking, `stayawake`,
 headless test mode, `/update` with SHA-256 verification.
 
-**Plugins** — 23 example plugins on the TypeAndRun-compatible ABI
+**Plugins** — 24 example plugins on the TypeAndRun-compatible ABI
 (`calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather
-nettools off todo json` + `wol` in v0.31 + `cron` in v0.40 + `httpcode` in v0.41 + `cleantemp` in v0.42 + `du` in v0.43).
+nettools off todo json` + `wol` in v0.31 + `cron` in v0.40 + `httpcode` in v0.41 + `cleantemp` in v0.42 + `du` in v0.43 + `port` in v0.44).
 
 **Confirmed absent in code** (grep-verified 2026-12-23, so the plan doesn't re-plan shipped things):
 ConPTY/bash mode, macros, command chaining, UIA provider, double-tap-modifier, Everything
@@ -76,7 +76,7 @@ Prior internal waves: RI1 (#1–50), RI2 (#101–200), RI3 (#201–300).
 **Strategic synthesis — four bets to v1.0:**
 1. **Distribution + first run** (installer/winget/onboarding/autostart) — biggest gap between
    "great tool" and "v1.0 product".
-2. **Plugin platform DX** — turns 23 example DLLs into an ecosystem (SDK header, manifest,
+2. **Plugin platform DX** — turns 24 example DLLs into an ecosystem (SDK header, manifest,
    hot-reload, debug view, later gallery).
 3. **Keyboard-native differentiation** — layout-fallback, spell-suggest, ghost text, snippets,
    macros: the TypeAndRun crowd's wants, cheap on our codebase.
@@ -123,6 +123,7 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.41.0** | **httpcode** *(plugin ladder wave 2)* | ① `httpcode` plugin: offline 4xx/5xx HTTP status explainer by code or words, validation errors, ET rows, sidecar manifest word `httpcode`; ② 21-plugin roster; audit-words + wave suite (18 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
 | **v0.42.0** | **cleantemp** *(plugin ladder wave 3)* | ① `cleantemp` plugin (RI3 #234): temp inventory sizes + guarded wipe behind two-strike confirm, headless dry-run `would clean`, ET rows, sidecar manifest word `cleantemp`; ② 22-plugin roster; audit-words + wave suite (20 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
 | **v0.43.0** | **du** *(plugin ladder wave 4)* | ① `du` plugin (RI3 #233): offline read-only directory totals + top-N entries at depth 1-6, capped marker, ET rows, sidecar manifest word `du`; ② 23-plugin roster; audit-words + wave suite (21 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
+| **v0.44.0** | **port** *(plugin ladder wave 5)* | ① `port` plugin: TCP/UDP owning PID lookup via iphlpapi tables (`GetExtendedTcpTable`/`GetExtendedUdpTable`), guarded `port kill N` two-strike confirm + headless dry-run `would kill`, validation, ET rows, sidecar manifest word `port`; ② 24-plugin roster; audit-words + wave suite (30 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
 
 ### Planned waves (order = dependency order; swap freely, keep the ladder invariants)
 | Ver | Codename | Items (RI refs) | Sizes |
@@ -136,13 +137,13 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.41.0** | httpcode *(plugin ladder wave 2 - shipped above)* | `httpcode` 4xx/5xx explainer by code or words, offline table, ET rows, manifest word `httpcode` — **✅ shipped 2026-12-26** | S |
 | **v0.42.0** | cleantemp *(plugin ladder wave 3 - shipped above)* | `cleantemp` temp inventory sizes + wipe behind danger-gate, headless dry-run — **✅ shipped 2026-12-26** | S |
 | **v0.43.0** | du *(plugin ladder wave 4 - shipped above)* | `du <dir> [depth]` top-N directory sizes, honest progress — **✅ shipped 2026-12-26** | M |
-| **v0.44.0** | port *(plugin ladder wave 5)* | `port [N]` TCP/UDP -> owning PID (`GetExtendedTcpTable`), `port kill N` behind danger-gate + headless dry-run | M |
+| **v0.44.0** | port *(plugin ladder wave 5 - shipped above)* | `port [N]` TCP/UDP -> owning PID (`GetExtendedTcpTable`), `port kill N` behind danger-gate + headless dry-run — **✅ shipped 2026-12-26** | M |
 | *(later)* | everyone | original v0.40 UIA provider (ROADMAP #76/RI2 #184), font fallback cascade (`[Font] Cascade=`, RI3 #217), per-page language override `[Language] Console=ru` (RI3 #222) | L · M · S |
 | **v1.0.0** | **platform** | ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0); **Authenticode code signing** — SignPath OSS or Azure Trusted Signing (the v0.35 Defender `Bearfoos.A!ml` FP on the unsigned build is the business case; CI signs the artifact, zip stays canonical); **installer story** — portable zip canonical + `winget` manifest PR + optional `install.ps1` (scoop/choco manifests optional follow-ups, the Wox distribution table); docs site pass (every feature one screenshot, CONFIG completeness audit); E2E matrix run (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade check); `/update` weekly-consent check (typed once); **`/perf` report card green on the §4b budgets**; branding/release-notes polish pass; README comparison table gains CmdPal + Raycast columns | L |
 
 **Ladder invariants:** ≥1 user-visible "screenshot moment" per wave · new words pass
 `audit-words` · every power/network surface keeps the headless dry-run contract · suites copy
-the FULL 23+ plugin roster (the v0.30.0 lesson) · no wave introduces a core-exe dependency ·
+the FULL 24+ plugin roster (the v0.30.0 lesson) · no wave introduces a core-exe dependency ·
 §4b perf budgets do not regress (measured, not claimed).
 
 ### 4a. Search Engines Lite (v0.33) — "add a site as a search engine", browser-style
@@ -189,7 +190,7 @@ idle CPU % (measured 5 s), ET latency p50/p95, per-plugin load ms, dropdown repa
 | idle CPU (headless, 60 s sample) | < 0.1 % |
 | working set, warm (startup + 100 queries) | < 40 MB |
 | working-set growth after 1 000 dropdown/execute cycles (leak smoke, in suite) | < 2 MB |
-| ET response p95 while typing (23 plugins loaded) | < 16 ms |
+| ET response p95 while typing (24 plugins loaded) | < 16 ms |
 | startup: hot / cold | < 300 ms / < 800 ms |
 
 *Track items (who lands what):*
@@ -236,14 +237,14 @@ Post-1.5 parking (v1.6+ candidates, already specced in RI3): Windows OCR `ocr` p
 
 ---
 
-## 6. Plugin roster (words pre-checked unique against all 23 + host + each other;
-`audit-words` enforces at build; agreed ladder ships one per wave: cron v0.40 -> httpcode v0.41 -> cleantemp v0.42 -> du v0.43 -> port)
+## 6. Plugin roster (words pre-checked unique against all 24 + host + each other;
+`audit-words` enforces at build; agreed ladder ships one per wave: cron v0.40 -> httpcode v0.41 -> cleantemp v0.42 -> du v0.43 -> port v0.44)
 
 | Word | Plugin | Deps | Offline? | Effort | Ref / competitor |
 |---|---|---|---|---|---|
 | `emoji` | name→emoji to clipboard, `emoji <name> [n]`, table ~1–2 k rows embedded | none | ✅ | M | Raycast/Flow staple |
 | `qr` | QR in console half-blocks + `qr save f.png` | gdi32 | ✅ | M | RI3 #242 |
-| `port` | `port [N]` TCP/UDP→owning PID (`GetExtendedTcpTable`), `port kill N` behind danger-gate | iphlpapi | ✅ | M | Flow `portviewer` |
+| `port` | `port [N]` TCP/UDP→owning PID (`GetExtendedTcpTable`), `port kill N` behind danger-gate | iphlpapi | ✅ | M | Flow `portviewer` — **shipped v0.44.0** |
 | `cron` | `cron 0 3 * * 1` → "Mondays 03:00" + next-5 runs | none | ✅ | S | RI3 #248 — **shipped v0.40.0** |
 | `epoch` | epoch↔date both ways, tz-offset arg | none | ✅ | S | RI3 #300 |
 | `httpcode` | 4xx/5xx explainer by code or words | none | ✅ | S | Flow `http-status-codes` — **shipped v0.41.0** |
@@ -265,7 +266,7 @@ Post-1.5 parking (v1.6+ candidates, already specced in RI3): Windows OCR `ocr` p
 
 Policy: **one** of these per wave (word-law), headless dry-run for anything with side
 effects, ET rows for discoverability, checklist row count grows with each (currently
-now ships 23 comfortably — re-verify layout at #24+).
+now ships 24 comfortably — re-verify layout at #25+).
 
 ---
 
