@@ -83,8 +83,8 @@ if ($failed) { exit 1 }
 # Commit the generated PNG on main pushes only (tag build keeps the tag tree).
 if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_REF -notmatch '^refs/tags/') {
     if (-not (Test-Path -LiteralPath $outPath)) { throw ('screenshot missing: ' + $outPath) }
-    & git -C $RepoRoot ls-files --error-unmatch -- $cfg.Out *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $tracked = @(& git -C $RepoRoot ls-files -- $cfg.Out)
+    if ($LASTEXITCODE -eq 0 -and $tracked.Count -gt 0) {
         Write-Host ('screenshot already tracked, skip commit: ' + $cfg.Out)
     } else {
         & git -C $RepoRoot add -- $cfg.Out
