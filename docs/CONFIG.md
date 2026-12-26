@@ -43,6 +43,11 @@ myide   = "C:\tools\ide.exe"|"%1"|C:\tools|3||open in my IDE
 - A legacy `Config.ini` next to the exe is also read (`[Aliases]`, pipe form) —
   drop it in to import old TypeAndRun alias tables.
 - `state`: SW_ number (`1` normal, `3` maximized, `2` minimized).
+- **Browse button** (v0.45) — the alias editor's action field has a `Browse...` button
+  that opens the native file chooser and fills the path (quoted when it has spaces).
+  Under headless test mode the chooser never opens — the log answers
+  `browse: [headless] dialog suppressed: [Browse...] file chooser`; no INI key, no
+  command word.
 
 ### `[Exec]`
 Toggles (`0`/`1`) mirroring TypeAndRun: `Internal`, `Aliases`, `WWW`, `EMail`,

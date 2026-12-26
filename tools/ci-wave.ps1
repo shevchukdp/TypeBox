@@ -21,7 +21,7 @@ function Get-WaveConfig {
         'v0420' { return @{ Word = 'cleantemp'; Cmd = 'cleantemp list'; Headline = 'cleantemp wave - temp inventory sizes plus guarded wipe'; Out = 'docs/screenshots/cleantemp.png' } }
         'v0430' { return @{ Word = 'du'; Cmd = 'du Plugins 1'; Headline = 'du wave - directory sizes top-N entries, offline read-only scan'; Out = 'docs/screenshots/du.png' } }
         'v0440' { return @{ Word = 'port'; Cmd = 'port'; Headline = 'port wave - TCP/UDP owning PID lookup plus guarded kill'; Out = 'docs/screenshots/port.png' } }
-        'v0450' { return @{ Word = ''; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
+        'v0450' { return @{ Word = 'aliases-browse'; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }

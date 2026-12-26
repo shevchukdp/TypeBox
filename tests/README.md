@@ -31,12 +31,21 @@ tests/
   suites/test-v0440.ps1    v0.44.0 "port" wave suite - 30 asserts (loopback listener lookup/confirm/headless kill/validation)
   gate/gate-v0440.ps1      release-bytes gate: version pin + roster 24 + manifest +
                           carried laws + the wave suite on downloaded bytes
+  suites/test-v0450.ps1    v0.45.0 "aliases browse" wave suite - delegates to
+                          test-aliases-browse.ps1 (the wave adds no command word)
+  gate/gate-v0450.ps1      release-bytes gate: version pin + roster 24 (no new dll) +
+                          browse probe (picked line + Action filled) + carried laws +
+                          the wave suite on downloaded bytes
   suites/test-aliases-browse.ps1
                           Settings > Aliases Browse button - RU/EN labels, headless
                           TYPEBOX_BROWSE_PATH injection into Action, INI writeback,
                           invalid-path rejection, suppressed dialog without env
   ../tests/shot-wave.ps1   generic two-panel composite shot (PrintWindow capture
                           + read-back answer + log evidence)
+  ../tests/shot-aliases-browse.ps1
+                          v0.45 composite: Settings > Aliases capture with the
+                          probe-filled Action edit + real log evidence (no plugin
+                          word in this wave, so shot-wave does not apply)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
                           regression, shot; commits PNG on main pushes)
   regress/regress.ps1     v0.17.0...v0.38.0 carried-contract regression on the

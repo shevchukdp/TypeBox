@@ -3,6 +3,17 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.45.0] - 2026-12-26
+
+### Alias editor - pick the action file with a Browse button instead of typing paths
+
+![aliases-browse](docs/screenshots/aliases-browse.png)
+
+- **Settings > Aliases: Browse button** - a `Browse...` button next to the action field opens the native file chooser (`GetOpenFileNameW`), quotes the picked path when it has spaces and inserts it into the alias action edit; the button adds no command word, so the v0.36 word law and `audit-words` stay untouched (24-plugin roster unchanged).
+- **Headless law** - under `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) the chooser is suppressed to the log line `browse: [headless] dialog suppressed: [Browse...] file chooser` and nothing is picked, so suites stay quiet; a probe (`TYPEBOX_BROWSE_PATH`) can inject a fixed pick for tests.
+- **i18n** - new `STR_AL_BROWSE` string at the tail of the pack (EN+RU compiled, other languages fall back to EN); the side-table column count grew accordingly and the i18n render gate stays green.
+- **Tests** - wave suite `tests/suites/test-v0450.ps1` (delegates to `test-aliases-browse.ps1`, 25 asserts, run twice per release law) covers the button label RU/EN, the headless suppression log, the probe pick into the Action edit, the INI writeback, the invalid-path rejection and the carried contracts; `tests/gate/gate-v0450.ps1` gates the downloaded release bytes; CI wave QA runs it on every push.
+
 ## [0.44.0] - 2026-12-26
 
 ### Port helper - find what owns a TCP/UDP port offline, and kill it behind a two-press confirm

@@ -94,6 +94,10 @@
 |---|
 | ![port](docs/screenshots/port.png) |
 
+| Settings → Aliases grew a Browse... button - pick the action file with the native chooser instead of typing the path — the v0.45 alias browse wave |
+|---|
+| ![aliases-browse](docs/screenshots/aliases-browse.png) |
+
 ## Why TypeBox
 
 | | **TypeBox** | TypeAndRun | PowerToys Run | Flow Launcher |
@@ -108,9 +112,20 @@
 
 TypeBox keeps the soul of TypeAndRun (aliases, `%s`, `%TYPEBOXDIR%`, history, undo, sounds, INI) and takes the quick-launch UX from PowerToys Run / Flow Launcher / Raycast.
 
-## Working today (v0.44.0)
+## Working today (v0.45.0)
 
-Everything below ships in **[v0.44.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages, and v0.39 makes the launcher **trust with open eyes** - lying file names get an anatomy warning, trusted folders burn a green lamp, and the danger list grew teeth, and v0.40 starts the plugin ladder with the **cron helper** - cron expressions become plain words plus the next runs, and v0.41 adds the **HTTP status helper** - `httpcode 404` or `httpcode bad gateway` explains HTTP errors offline, and v0.42 adds the **temp cleaner** - `cleantemp list` sizes the temp folder and `cleantemp wipe` is guarded by a two-press confirm with a headless dry-run, and v0.43 adds the **disk usage helper** - `du <dir> [depth]` reports folder totals and top entries offline, and v0.44 adds the **port helper** - `port [N]` finds the owning PID of a TCP/UDP port offline, and `port kill N` is guarded by a two-press confirm with a headless dry-run). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave, v0.39 the trust wave, v0.40 the cron wave, v0.41 the httpcode wave, v0.42 the cleantemp wave, v0.43 the du wave, v0.44 the port wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+Everything below ships in **[v0.45.0](https://github.com/shevchukdp/TypeBox/releases/latest)** — the current release (v0.32 taught the launcher **native typing** — `дфя` finds `laz`, v0.33 teaches it to **write less** — ghost completions, remembered arguments, snippets, your own search engines, v0.34 hands it a **time machine** — scheduled commands and Do Not Disturb, v0.35 combines **dashboards, favorites and a calmer boot** — `/stats`, `/plugdebug`, CSV history, Ctrl+S favorites, `autostart`, v0.36 opens the **plugin workshop** - SDK header + reference skeleton, sidecar manifests with a word law, `/reload` hot-reload, per-plugin performance counters, v0.37 makes files **flow both ways** - drop-in quoted paths, OLE drag-out to Explorer, and two new tray toggles, v0.38 gives the empty folder a **first run worth having** - starter config + welcome tour + confetti, and teaches Settings to **find anything** - a search box over all 16 pages, and v0.39 makes the launcher **trust with open eyes** - lying file names get an anatomy warning, trusted folders burn a green lamp, and the danger list grew teeth, and v0.40 starts the plugin ladder with the **cron helper** - cron expressions become plain words plus the next runs, and v0.41 adds the **HTTP status helper** - `httpcode 404` or `httpcode bad gateway` explains HTTP errors offline, and v0.42 adds the **temp cleaner** - `cleantemp list` sizes the temp folder and `cleantemp wipe` is guarded by a two-press confirm with a headless dry-run, and v0.43 adds the **disk usage helper** - `du <dir> [depth]` reports folder totals and top entries offline, and v0.44 adds the **port helper** - `port [N]` finds the owning PID of a TCP/UDP port offline, and `port kill N` is guarded by a two-press confirm with a headless dry-run, and v0.45 polishes the **alias editor** - a `Browse...` button opens the native file chooser and fills the alias action path, with the headless dry-run law intact). The project evolves in focused waves (v0.27 the power-user console wave, v0.28 the weather wave, v0.29 the sharp-screen wave, v0.30 the plugin wave, v0.31 the wake-on-LAN wave, v0.32 the native-typing wave, v0.33 the write-less wave, v0.34 the time machine wave, v0.35 the dashboards wave, v0.36 the plugin DX wave, v0.37 the drag-and-drop wave, v0.38 the first-run wave, v0.39 the trust wave, v0.40 the cron wave, v0.41 the httpcode wave, v0.42 the cleantemp wave, v0.43 the du wave, v0.44 the port wave, v0.45 the alias editor Browse wave), each gated by its own test suite and re-verified against the **actual downloaded release bytes** before it is announced. Full history in [CHANGELOG.md](CHANGELOG.md), the living plan in [docs/ROADMAP-50.md](docs/ROADMAP-50.md), and the ordered master plan to v1.0/v1.5 in [docs/ROADMAP-V1.md](docs/ROADMAP-V1.md).
+
+**Alias editor Browse (v0.45)**
+
+- **Settings > Aliases: `Browse...`** — a button next to the alias action field opens the
+  native file chooser (`GetOpenFileNameW`) and fills the action edit with the picked path
+  (quoted when it contains spaces). No new command word — the word law stays untouched;
+  the button label is localized (`Browse` / `Обзор`).
+- **Headless law** — under `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) the chooser never
+  opens: the log answers `browse: [headless] dialog suppressed: [Browse...] file chooser`
+  and nothing is picked; a probe (`TYPEBOX_BROWSE_PATH`) lets test suites inject a fixed
+  pick and verify the filled action edit end-to-end.
 
 **Port helper (v0.44)**
 

@@ -169,6 +169,11 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       498034924, tag build 51895960559 success, gate on downloaded bytes 51896559021
       success (gate-v0440 16/16 + wave suite 30/30, zip 2339096 B sha256 87d890f8..., archive
       at /home/shdp/content/TypeBox-releases/v0.44.0/).
+- [ ] **v0.45.0 `aliases-browse`** - Settings > Aliases `Browse...` button: native
+      GetOpenFileNameW chooser fills the Action edit (quoted paths), headless suppression
+      + TYPEBOX_BROWSE_PATH probe, no new word; 24-plugin roster unchanged; wave suite
+      test-v0450 delegates to test-aliases-browse (25 asserts x2); gate-v0450 + composite
+      shot-aliases-browse. CI green pending.
 - [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
       move to a later wave after the plugin ladder.
 - [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),
