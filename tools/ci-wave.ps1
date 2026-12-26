@@ -71,6 +71,17 @@ Write-Host '== wave suite run 2 =='
 & powershell -ExecutionPolicy Bypass -File $suite -ExeDir $BuildDir -TbTest $tb
 if ($LASTEXITCODE -ne 0) { Write-Host ('suite run 2 FAILED exit=' + $LASTEXITCODE); $failed = $true }
 
+Write-Host '== aliases browse suite runs 1-2 =='
+$aliasSuite = Join-Path $RepoRoot 'tests\suites\test-aliases-browse.ps1'
+if (Test-Path -LiteralPath $aliasSuite) {
+    & powershell -ExecutionPolicy Bypass -File $aliasSuite -ExeDir $BuildDir -TbTest $tb
+    if ($LASTEXITCODE -ne 0) { Write-Host ('aliases run 1 FAILED exit=' + $LASTEXITCODE); $failed = $true }
+    & powershell -ExecutionPolicy Bypass -File $aliasSuite -ExeDir $BuildDir -TbTest $tb
+    if ($LASTEXITCODE -ne 0) { Write-Host ('aliases run 2 FAILED exit=' + $LASTEXITCODE); $failed = $true }
+} else {
+    Write-Host 'aliases Browse suite missing, skip'
+}
+
 Write-Host '== carried-contract regression =='
 & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\regress\regress.ps1') -ExeDir $BuildDir -TbTest $tb -ExpectedPlugins $ExpectedPlugins
 if ($LASTEXITCODE -ne 0) { Write-Host ('regression FAILED exit=' + $LASTEXITCODE); $failed = $true }
