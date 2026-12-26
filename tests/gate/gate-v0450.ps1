@@ -63,6 +63,10 @@ $box = New-ScratchBox $ReleaseDir
 Copy-Item -LiteralPath $TbTest -Destination $box
 $tb = Join-Path $box 'tbtest.exe'
 $guardBefore = Get-GuardPids
+# the browse probe path must reach the host at process creation: set the
+# probe BEFORE Start-Box so every (re)started host in this box sees it.
+$probePick = Join-Path $box 'TypeBox.exe'
+$env:TYPEBOX_BROWSE_PATH = $probePick
 $p = Start-Box $box
 if (-not $p) { Write-Host 'FAIL: host did not come up'; Summarize-Stand 'gate-v0450' }
 try {
@@ -116,10 +120,9 @@ try {
     Tb $tb @('dragself') | Out-Null
     Assert-LogWait $box 'dragout: data ok' 'L8_drag_payload'
 
-    # v0.45 browse probe on the downloaded bytes: injected pick fills the
-    # Action edit and logs `browse: picked <path>` (no dialog, no word).
+    # v0.45 browse probe on the downloaded bytes: the injected probe pick fills
+    # the Action edit and logs `browse: picked <path>` (no dialog, no word).
     Clear-BoxLog $box
-    $env:TYPEBOX_BROWSE_PATH = $exe
     try {
         Tb $tb @('setmain', '/config') | Out-Null
         Tb $tb @('mainkey', '13') | Out-Null
@@ -133,9 +136,9 @@ try {
         Assert-Ok ($sw -lt 20) 'L12_settings_open' 'TypeBoxSettings window missing'
         $r = Tb $tb @('clickid', '127')
         Assert-Ok (($r.Lines -join '') -match 'clicked=127') 'L12_browse_click' (($r.Lines -join ''))
-        Assert-Log $box ('browse: picked ' + [regex]::Escape($exe)) 'L12_browse_picked'
+        Assert-Log $box ('browse: picked ' + [regex]::Escape($probePick)) 'L12_browse_picked'
         $gt = Tb $tb @('gettextid', '129')
-        Assert-Ok ((($gt.Lines -join ' ')) -match ('textid=\[' + [regex]::Escape($exe) + '\]')) 'L12_action_filled' (($gt.Lines -join ' '))
+        Assert-Ok ((($gt.Lines -join ' ')) -match ('textid=\[' + [regex]::Escape($probePick) + '\]')) 'L12_action_filled' (($gt.Lines -join ' '))
     }
     finally {
         Remove-Item Env:TYPEBOX_BROWSE_PATH -ErrorAction SilentlyContinue
