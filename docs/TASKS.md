@@ -165,7 +165,10 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
 - [x] **v0.44.0 `port`** - TCP/UDP owning PID via iphlpapi tables + `port kill N`
       two-strike danger-gate + headless dry-run; ET rows; manifest word `port`;
       24-plugin roster; CI build run 51893741610 success (suite 30/30 x2, regression
-      10/10), composite port.png read; release + downloaded-bytes gate pending close.
+      10/10), composite port.png read; tag v0.44.0 (commit 660f884), release id
+      498034924, tag build 51895960559 success, gate on downloaded bytes 51896559021
+      success (gate-v0440 16/16 + wave suite 30/30, zip 2339096 B sha256 87d890f8..., archive
+      at /home/shdp/content/TypeBox-releases/v0.44.0/).
 - [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
       move to a later wave after the plugin ladder.
 - [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),
@@ -240,5 +243,6 @@ cannot be done from inside a live OpenCode session and is the owner's task:
   GATES-VERIFIED.txt in place.
 - `[x]` v0.40.0 release shipped 2026-12-26 (cron); `[x]` v0.41.0 release shipped 2026-12-26
   (httpcode); `[x]` v0.42.0 release shipped 2026-12-26 (cleantemp); `[x]` v0.43.0 release shipped
-  2026-12-26 (du): all passed downloaded-bytes gates (16/16 + waves 20/20, 18/18, 20/20, 21/21),
-  archives and GATES-VERIFIED.txt in place; v0.44 implementation green in CI, Phase 4 remains planned.
+  2026-12-26 (du); `[x]` v0.44.0 release shipped 2026-12-26 (port): all five waves passed
+  downloaded-bytes gates (16/16 + waves 20/20, 18/18, 20/20, 21/21, 30/30), archives and
+  GATES-VERIFIED.txt in place; Phase 4 remains planned.
