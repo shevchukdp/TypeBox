@@ -68,7 +68,9 @@ New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 Write-BytesFile (Join-Path $tmpDir 'a.tmp') '1234567'
 Write-BytesFile (Join-Path $tmpDir 'b.log') '12345'
 $oldTemp = $env:TEMP
+$oldTmp = $env:TMP
 $env:TEMP = $tmpDir
+$env:TMP = $tmpDir
 $guardBefore = Get-GuardPids
 $p = Start-Box $box
 if (-not $p) { Write-Host 'FAIL: host did not come up'; Summarize-Stand 'test-v0420' }
@@ -136,6 +138,7 @@ try {
 finally {
     Stop-Box $p
     $env:TEMP = $oldTemp
+    $env:TMP = $oldTmp
 }
 
 Write-Host "== phase 2: Confirm=0 skips the two-strike gate, headless still dry-run =="
@@ -148,7 +151,9 @@ Write-BytesFile (Join-Path $tmp2 'c.tmp') '123'
 Write-BytesFile (Join-Path $tmp2 'd.tmp') '1234'
 [System.IO.File]::WriteAllText((Join-Path $box2 'TypeBox.ini'), "[CleanTemp]`r`nConfirm=0`r`n", (New-Object System.Text.UTF8Encoding($false)))
 $oldTemp2 = $env:TEMP
+$oldTmp2 = $env:TMP
 $env:TEMP = $tmp2
+$env:TMP = $tmp2
 $p2 = Start-Box $box2
 if (-not $p2) { Write-Host 'FAIL: host did not come up (phase 2)'; Summarize-Stand 'test-v0420' }
 try {
@@ -165,6 +170,7 @@ try {
 finally {
     Stop-Box $p2
     $env:TEMP = $oldTemp2
+    $env:TMP = $oldTmp2
 }
 
 Summarize-Stand 'test-v0420'
