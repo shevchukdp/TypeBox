@@ -1,0 +1,9 @@
+{
+  "name": "cleantemp",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "cleantemp [list|wipe|cancel] - temp inventory sizes, guarded wipe",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["cleantemp"]
+}
