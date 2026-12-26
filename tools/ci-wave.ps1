@@ -21,6 +21,7 @@ function Get-WaveConfig {
         'v0420' { return @{ Word = 'cleantemp'; Cmd = 'cleantemp list'; Headline = 'cleantemp wave - temp inventory sizes plus guarded wipe'; Out = 'docs/screenshots/cleantemp.png' } }
         'v0430' { return @{ Word = 'du'; Cmd = 'du Plugins 1'; Headline = 'du wave - directory sizes top-N entries, offline read-only scan'; Out = 'docs/screenshots/du.png' } }
         'v0440' { return @{ Word = 'port'; Cmd = 'port'; Headline = 'port wave - TCP/UDP owning PID lookup plus guarded kill'; Out = 'docs/screenshots/port.png' } }
+        'v0450' { return @{ Word = ''; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -73,7 +74,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host ('suite run 2 FAILED exit=' + $LASTEXITCOD
 
 Write-Host '== aliases browse suite runs 1-2 =='
 $aliasSuite = Join-Path $RepoRoot 'tests\suites\test-aliases-browse.ps1'
-if (Test-Path -LiteralPath $aliasSuite) {
+if ((Test-Path -LiteralPath $aliasSuite) -and ($wave -ne 'v0450')) {
+    # v0450's wave suite IS this suite (test-v0450.ps1 delegates to it), so the
+    # generic runs below would duplicate it - keep one source, run twice there.
     & powershell -ExecutionPolicy Bypass -File $aliasSuite -ExeDir $BuildDir -TbTest $tb
     if ($LASTEXITCODE -ne 0) { Write-Host ('aliases run 1 FAILED exit=' + $LASTEXITCODE); $failed = $true }
     & powershell -ExecutionPolicy Bypass -File $aliasSuite -ExeDir $BuildDir -TbTest $tb
@@ -89,7 +92,13 @@ if ($LASTEXITCODE -ne 0) { Write-Host ('regression FAILED exit=' + $LASTEXITCODE
 Write-Host '== composite wave screenshot =='
 $outPath = Join-Path $RepoRoot $cfg.Out
 $capDir = Join-Path $RepoRoot ('evidence\raw-' + $wave)
-& powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
+if ($cfg.Shot -eq 'aliases-browse') {
+    # v0.45 adds no command word: the composite is a Settings > Aliases
+    # capture (TYPEBOX_BROWSE_PATH probe pick) instead of the plugin shot.
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-aliases-browse.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} else {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
+}
 if ($LASTEXITCODE -ne 0) { Write-Host ('shot FAILED exit=' + $LASTEXITCODE); $failed = $true }
 
 if ($failed) { exit 1 }
