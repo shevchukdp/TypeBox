@@ -3,6 +3,17 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.42.0] - 2026-12-26
+
+### Temp cleaner - inventory sizes, and a guarded wipe that never touches anything in headless mode
+
+![cleantemp](docs/screenshots/cleantemp.png)
+
+- **Temp inventory plugin** (ROADMAP-V1 §6, plugin ladder wave 3; RI3 #234) - `cleantemp` or `cleantemp list` scans the temp folder recursively and answers with file count and total bytes (`cleantemp: temp inventory: N file(s), B byte(s)`, capped honestly at 20000 files / depth 8). Read-only, no network, no side effects.
+- **Guarded wipe** - `cleantemp wipe` asks for the same line twice within 60 seconds (two-strike confirm, `[CleanTemp] Confirm=1` default, `WarnSec=60` range 5-300; `cleantemp cancel` clears a pending confirm). The second press wipes temp files; when `TYPEBOX_HEADLESS=1` (or `[UI] Headless=1`) it never deletes anything and answers `cleantemp: [headless] would clean N file(s), B byte(s)`.
+- **Discoverability and word law** - ET rows (`cleantemp list`, `cleantemp wipe`, `cleantemp cancel`) and the sidecar manifest `cleantemp.tbplugin.json` declares the unique word `cleantemp` (`words=1`).
+- **22-plugin roster** - the zip now ships 22 DLLs; `audit-words` reports 48 unique words across 23 plugin owners (skeleton included, not in zip) and passes; wave suite 20/20 twice, regression 10/10, composite screenshot and downloaded-bytes gate cover the full roster.
+
 ## [0.41.0] - 2026-12-26
 
 ### HTTP status helper - type `httpcode 404` or `httpcode bad gateway` for an offline explanation

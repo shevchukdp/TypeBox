@@ -36,8 +36,8 @@ A release exists only after the gate has passed **on the downloaded release byte
     `/about` shows the same line.
   - License: GPL-3.0 (`LICENSE`), same as TypeAndRun.
 - GitHub About (repo description) stays:
-  `Hotkey launcher + bash-style console for Windows - portable INI, offline-first, 21 plugins`
-  - **21 plugins** = shipped DLLs in the zip; the skeleton is NOT in the zip.
+  `Hotkey launcher + bash-style console for Windows - portable INI, offline-first, 22 plugins`
+  - **22 plugins** = shipped DLLs in the zip; the skeleton is NOT in the zip.
 - Numbers in README (plugins, languages, commands) must match reality and are
   checked by the gate.
 
@@ -83,7 +83,7 @@ New features must be **no-op when their data is absent** and must not break thes
 - Headless dialogs: log `[headless] dialog suppressed: <title>` - titles contain an
   **em-dash** (`TypeBox — help`); read logs with `-Encoding UTF8` in PowerShell.
 - `/plugdebug`: prefix `plugdebug: N | calc ok <hits>/<avg>ms et ...` - ET fields are
-  appended only; the log keeps the full 21-plugin roster (console may curate 6).
+  appended only; the log keeps the full 22-plugin roster (console may curate 6).
 - `/checkconfig`: prefix `checkconfig: ini ...`; new info is appended to the tail
   (e.g. v0.39 ` | trusted %d (%d missing, %d broad) | hygiene on|off`).
 - Old suites' version literals (`t_version`, `a1_version`, `f3_reread`) fail on newer

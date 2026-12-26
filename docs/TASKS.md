@@ -149,8 +149,10 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       success, gate on downloaded bytes 51876675375 success (gate-v0410 16/16 +
       wave suite 18/18, zip 2108220 B sha256 d3dcb266..., archive at
       /home/shdp/content/TypeBox-releases/v0.41.0/).
-- [ ] **v0.42.0 `cleantemp`** - temp inventory sizes + wipe behind danger-gate +
-      headless dry-run.
+- [x] **v0.42.0 `cleantemp`** - temp inventory sizes + wipe behind danger-gate +
+      headless dry-run; ET rows; manifest word `cleantemp`; 22-plugin roster; CI build
+      run 51882826331 success (suite 20/20 x2, regression 10/10), composite
+      cleantemp.png read; release + downloaded-bytes gate pending close.
 - [ ] **v0.43.0 `du`** - directory top-N sizes, honest progress.
 - [ ] **v0.44.0 `port`** - TCP/UDP owning PID + `port kill N` danger-gate + headless
       dry-run.
@@ -228,4 +230,5 @@ cannot be done from inside a live OpenCode session and is the owner's task:
   GATES-VERIFIED.txt in place.
 - `[x]` v0.40.0 release shipped 2026-12-26 (cron); `[x]` v0.41.0 release shipped 2026-12-26
   (httpcode): both passed downloaded-bytes gates (16/16 waves 20/20 and 18/18), archives
-  and GATES-VERIFIED.txt in place; v0.42-v0.44 ladder and Phase 4 remain planned.
+  and GATES-VERIFIED.txt in place; v0.42 implementation green in CI, v0.43-v0.44 ladder
+  and Phase 4 remain planned.
