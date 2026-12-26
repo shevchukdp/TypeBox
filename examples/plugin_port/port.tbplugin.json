@@ -1,0 +1,9 @@
+{
+  "name": "port",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "port [N|kill N|cancel] - TCP/UDP owning PID lookup, guarded kill",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["port"]
+}
