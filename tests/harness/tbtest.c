@@ -56,6 +56,8 @@
  *   okclick                     BM_CLICK the "OK" button of TypeBoxSettings -> okclicked=%d
  *   settextid <id> <text>       WM_SETTEXT on the Settings child
  *                               with control id <id>, UTF-8    -> set_id / id_not_found
+ *   clickid <id>                BM_CLICK the Settings child with GWLP_ID <id> -> clicked=<id> r=<lresult>
+ *   gettextid <id>              WM_GETTEXT UTF-8 from Settings child with GWLP_ID <id> -> textid=[%s] r=%ld
  *   dpichg <dpi>                WM_APP+31: pretend a DPI change        -> dpichg %d applied
  *   fontinfo                    WM_APP+32: font metrics log line   -> fontinfo logged
  *   rect <class>                window geometry by class name    -> rect %dx%d at %d,%d vis=%d / none
@@ -380,6 +382,29 @@ int main(int argc, char** argv) {
             ArgWideU8(argv[3], buf, 256);
             SendMessageW(g_idFound, WM_SETTEXT, 0, (LPARAM)buf);
             printf("set_id\n");
+        }
+    } else if (strcmp(cmd, "clickid") == 0) {
+        if (argc > 2) {
+            int id = atoi(argv[2]);
+            g_idFound = NULL;
+            EnumChildWindows(SetWnd(), IdChildCb, (LPARAM)id);
+            if (!g_idFound) { printf("id_not_found\n"); return 9; }
+            LONG_PTR r = SendMessageTimeoutW(g_idFound, 0x00F5 /* BM_CLICK */, 0, 0,
+                                             2, 2000, NULL);
+            printf("clicked=%d r=%ld\n", id, (long)r);
+        }
+    } else if (strcmp(cmd, "gettextid") == 0) {
+        if (argc > 2) {
+            int id = atoi(argv[2]);
+            g_idFound = NULL;
+            EnumChildWindows(SetWnd(), IdChildCb, (LPARAM)id);
+            if (!g_idFound) { printf("id_not_found\n"); return 9; }
+            wchar_t t[2048] = {0};
+            LONG_PTR r = SendMessageTimeoutW(g_idFound, WM_GETTEXT, 2047, (LPARAM)t,
+                                             2, 2000, NULL);
+            char a[3000] = {0};
+            WideCharToMultiByte(65001, 0, t, -1, a, 3000, NULL, NULL);
+            printf("textid=[%s] r=%ld\n", a, (long)r);
         }
     } else if (strcmp(cmd, "dpichg") == 0) {
         if (argc > 2) {

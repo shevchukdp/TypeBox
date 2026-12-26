@@ -6319,9 +6319,10 @@ enum { IDB_OK = 101, IDB_APPLY, IDB_CANCEL,
        IDB_TH_SAVEAS, IDB_TH_DEL, IDT_TH_COMBO, IDT_TH_NAME,
        IDB_SN_ADD, IDB_SN_UPDATE, IDB_SN_DELETE,           // v0.33 snippets page
        IDB_SE_ADD, IDB_SE_UPDATE, IDB_SE_DELETE,           // v0.33 search engines page
-       IDB_PL_RELOAD };             // v0.36 hot reload (LAST on purpose: every
-                                   // earlier id keeps its numeric value - tbtest
-                                   // suites click settings children by that id)
+       IDB_PL_RELOAD,               // v0.36 hot reload (append-only from here down:
+                                    // every earlier id keeps its numeric value)
+       IDB_AL_BROWSE,               // alias Browse button
+       IDT_AL_NAME, IDT_AL_ACTION }; // alias edits testable by GWLP_ID
 
 static std::wstring GetText(HWND h) {
     int n = GetWindowTextLengthW(h);
@@ -6599,6 +6600,46 @@ static void AliasesAdd() {
     g_aliasSel = (int)before;
     AliasesFillList();
     SendMessageW(g_alLb, LB_SETCURSEL, g_aliasSel, 0);
+}
+
+static void AliasesBrowse(HWND hDlg) {
+    if (!g_alAction) { LogInfo(L"browse: no action edit"); return; }
+    std::wstring picked;
+    if (g_headless) {
+        wchar_t buf[2048] = {};
+        DWORD n = GetEnvironmentVariableW(L"TYPEBOX_BROWSE_PATH", buf, 2048);
+        if (n == 0) {
+            LogInfo(L"browse: [headless] dialog suppressed: [" +
+                    std::wstring(L(STR_AL_BROWSE)) + L"] file chooser");
+            return;
+        }
+        if (n >= 2048) { LogInfo(L"browse: [headless] path too long"); return; }
+        picked.assign(buf, n);
+    } else {
+        wchar_t buf[2048] = {};
+        OPENFILENAMEW ofn = {};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner   = hDlg;
+        ofn.lpstrFile   = buf;
+        ofn.nMaxFile    = (DWORD)(sizeof(buf) / sizeof(buf[0]));
+        ofn.lpstrFilter = L"Programs (*.exe;*.com;*.bat;*.cmd;*.lnk)\0*.exe;*.com;*.bat;*.cmd;*.lnk\0All files (*.*)\0*.*\0\0";
+        ofn.lpstrTitle  = L(STR_AL_BROWSE);
+        ofn.Flags       = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST |
+                          OFN_NOCHANGEDIR;
+        if (!GetOpenFileNameW(&ofn)) {
+            LogInfo(L"browse: cancelled");
+            return;
+        }
+        picked.assign(buf);
+    }
+    DWORD attrs = GetFileAttributesW(picked.c_str());
+    if (picked.empty() || attrs == INVALID_FILE_ATTRIBUTES ||
+        (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        LogInfo(L"browse: no file " + picked);
+        return;
+    }
+    SetWindowTextW(g_alAction, picked.c_str());
+    LogInfo(L"browse: picked " + picked);
 }
 
 // ---------------------------------------------------- v0.33 snippets page
@@ -7034,6 +7075,7 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 }
                 if (bid == IDB_CANCEL) { DestroyWindow(h); return 0; }
                 if (bid == IDB_AL_ADD)     { AliasesAdd(); return 0; }
+                if (bid == IDB_AL_BROWSE)  { AliasesBrowse(h); return 0; }
                 if (bid == IDB_AL_UPDATE)  { AliasesReadRow(g_aliasSel); return 0; }
                 if (bid == IDB_AL_DELETE) {
                     if (g_aliasSel >= 0 && g_aliasSel < (int)g_draftAliases.size()) {
@@ -7445,8 +7487,10 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     int ax = 170;
     MkLabel(g_setPage[PG_ALIASES], L(STR_AL_NAME),   ax, 10, 60);
     g_alName   = MkEdit(g_setPage[PG_ALIASES], L"", ax + 55, 8, 230);
+    SetWindowLongPtrW(g_alName, GWLP_ID, IDT_AL_NAME);      // testable by id
     MkLabel(g_setPage[PG_ALIASES], L(STR_AL_ACTION), ax, 40, 60);
     g_alAction = MkEdit(g_setPage[PG_ALIASES], L"", ax + 55, 38, 230);
+    SetWindowLongPtrW(g_alAction, GWLP_ID, IDT_AL_ACTION);  // testable by id
     MkLabel(g_setPage[PG_ALIASES], L(STR_AL_DIR),    ax, 70, 60);
     g_alDir    = MkEdit(g_setPage[PG_ALIASES], L"", ax + 55, 68, 230);
     MkLabel(g_setPage[PG_ALIASES], L(STR_AL_WINDOW), ax, 100, 60);
@@ -7458,6 +7502,7 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     MkButton(g_setPage[PG_ALIASES], L(STR_AL_ADD),    ax, 132, 72, IDB_AL_ADD);
     MkButton(g_setPage[PG_ALIASES], L(STR_AL_UPDATE), ax + 80, 132, 72, IDB_AL_UPDATE);
     MkButton(g_setPage[PG_ALIASES], L(STR_AL_DELETE), ax + 160, 132, 72, IDB_AL_DELETE);
+    MkButton(g_setPage[PG_ALIASES], L(STR_AL_BROWSE), ax + 240, 132, 56, IDB_AL_BROWSE);
     MkLabel(g_setPage[PG_ALIASES], L(STR_AL_HINT), ax, 168, 290);
 
     // --- Sounds

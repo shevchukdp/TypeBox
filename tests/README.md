@@ -31,6 +31,10 @@ tests/
   suites/test-v0440.ps1    v0.44.0 "port" wave suite - 30 asserts (loopback listener lookup/confirm/headless kill/validation)
   gate/gate-v0440.ps1      release-bytes gate: version pin + roster 24 + manifest +
                           carried laws + the wave suite on downloaded bytes
+  suites/test-aliases-browse.ps1
+                          Settings > Aliases Browse button - RU/EN labels, headless
+                          TYPEBOX_BROWSE_PATH injection into Action, INI writeback,
+                          invalid-path rejection, suppressed dialog without env
   ../tests/shot-wave.ps1   generic two-panel composite shot (PrintWindow capture
                           + read-back answer + log evidence)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
@@ -105,7 +109,7 @@ the FINAL exe, the gate runs on the DOWNLOADED release bytes.
   `dragmove`, `clickrow`, `obstate`, `obconfetti`, `setsearch`, `followlog`,
   `dwmtint`, `hygiene`, `hygienerlo`, `trustedit`, `trustlamp`, `dangercheck`,
   `setmain`, `setmainhex`, `mainhome`, `maintext`, `mainkey`, `okclick`,
-  `settextid`, `dpichg`, `fontinfo`, `rect`.
+  `settextid`, `clickid`, `gettextid`, `dpichg`, `fontinfo`, `rect`.
 
 ## Note on the legacy command surface
 

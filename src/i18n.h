@@ -119,6 +119,8 @@ enum StrId {
     // v0.39 "trust" wave (side table columns 88-89, EN+RU compiled):
     // filename hygiene checkbox + trusted folders edit (RI3 #282/#283).
     STR_SE_HYGIENE, STR_SE_TRUSTED,
+    // alias Browse button (side table column 90, EN+RU compiled):
+    STR_AL_BROWSE,
     STR_LAST
 };
 
@@ -172,7 +174,20 @@ static const char* const kKeyNames[STR_LAST] = {
     "aw_on", "aw_on_min", "aw_off", "aw_badmin",
     "day_none", "tabs_none", "tabs_opened", "ft_layout",
     "pg_snippets", "pg_search", "sn_text", "sn_hint", "se_hint",
-    "ty_ghost", "ty_argmem"
+    "ty_ghost", "ty_argmem",
+    // side-table ids 187..243 deliberately carry no key names (L() guards
+    // the missing entries); placeholders keep "al_browse" on its enum index.
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr,
+    "al_browse"
 };
 
 struct LangInfo { const wchar_t* code; const wchar_t* native; WORD langid; bool rtl; };
@@ -1125,9 +1140,9 @@ static const wchar_t* const kThItems[LANG_COUNT][9] = {
 // v0.16 Scripts folder + payload guard, v0.17 danger-confirm + frecency,
 // v0.18 su chip + usage hint + Elevate checkbox, v0.20 /update dialogs,
 // v0.23 pos + stayawake answers.
-// Columns == STR_EX_SCRIPTS .. STR_AW_BADMIN (update tail compiled EN+RU;
+// Columns == STR_EX_SCRIPTS .. STR_AL_BROWSE (update tail compiled EN+RU;
 // the other packs stop at column 8 and fall back to English, as before).
-static const wchar_t* const kExItems[LANG_COUNT][90] = {
+static const wchar_t* const kExItems[LANG_COUNT][91] = {
 /* en */ { L"Scripts\\ folder = commands", L"Confirm suspicious commands before running", L"script",
            L"Confirm dangerous commands (delete/format/shutdown)", L"Frecency ranking (most used goes first)",
            L"admin", L"su <command> - run it as administrator (UAC). Also: /su, sudo.",
@@ -1201,7 +1216,9 @@ static const wchar_t* const kExItems[LANG_COUNT][90] = {
                 L"Tint title bar and border (theme)",
                 // v0.39 trust wave (columns 88-89)
                 L"Warn about hidden file types (double extension, bidi)",
-                L"Trusted folders (paths separated by ';'):" },
+                L"Trusted folders (paths separated by ';'):",
+                // alias Browse button (column 90)
+                L"Browse" },
 /* ru */ { L"Папка Scripts\\ — команды", L"Подтверждать подозрительные команды", L"скрипт",
            L"Подтверждать опасные команды (удаление/format/shutdown)", L"Ранжирование по частоте (чаще используемые — выше)",
            L"админ", L"su <команда> — запустить от администратора (UAC). Также /su и sudo.",
@@ -1275,7 +1292,9 @@ static const wchar_t* const kExItems[LANG_COUNT][90] = {
                 L"Тонировать заголовок и рамку (тема)",
                 // v0.39 trust wave (columns 88-89)
                 L"Предупреждать о скрытых типах файлов (двойное расширение, bidi)",
-                L"Доверенные папки (пути через ';'):" },
+                L"Доверенные папки (пути через ';'):",
+                // alias Browse button (column 90)
+                L"Обзор" },
 /* uk */ { L"Тека Scripts\\ — команди", L"Підтверджувати підозрілі команди", L"скрипт",
            L"Підтверджувати небезпечні команди (видалення/format/shutdown)", L"Ранжування за частотою (найуживаніші — вище)",
            L"адмін", L"su <команда> — запустити від адміністратора (UAC). Також /su та sudo.",
@@ -1447,7 +1466,7 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_SE_TRUSTED) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_AL_BROWSE) {
         const wchar_t* x = kExItems[g_langIdx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail
