@@ -133,8 +133,17 @@ try {
     try {
         # poll, don't sleep-then-read: on a loaded runner the boot log flush
         # took longer than a fixed 2500ms (gate run 52109864405: 21/22,
-        # L12 missed the line that the wave suite's p3 Wait-LogLine found)
-        Assert-LogWait $boxL '\[Language\] Console=xx unknown code, inherited global language' 'L12_lang_unknown_log' 8000
+        # L12 missed the line that the wave suite's p3 Wait-LogLine found;
+        # still missing at 8s polling in 52110835463 - diag dump below)
+        $langOk = Wait-LogLine $boxL '\[Language\] Console=xx unknown code, inherited global language' 8000
+        if (-not $langOk) {
+            $iniDump = [System.IO.File]::ReadAllText((Join-Path $boxL 'TypeBox.ini'))
+            Write-Host ('diag boxL ini: [' + ($iniDump -replace "\r", '<CR>') -replace "\n", '<LF>') + ']')
+            $ld = @(Read-BoxLog $boxL)
+            Write-Host ('diag boxL log lines: ' + $ld.Count)
+            $ld | Select-Object -Last 25 | ForEach-Object { Write-Host ('  | ' + $_) }
+        }
+        Assert-Ok $langOk 'L12_lang_unknown_log' ('no line matches the unknown-code log; see diag dump')
         Assert-Log $boxL 'FAULTED' 'L12_lang_no_fault' -Absent
     }
     finally {
