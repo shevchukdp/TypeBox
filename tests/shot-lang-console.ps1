@@ -338,7 +338,7 @@ try {
     }
     # keep the RU answer in the edit for the capture, and scroll the edit to
     # the top so the RU help head is inside the visible 960x150 capture
-    $st = [LangShotNative]::ScrollEditTop 'TypeBoxMain'
+    $st = [LangShotNative]::ScrollEditTop('TypeBoxMain')
     if ($st -notlike 'ok edit=*') { throw ('scroll-top failed: ' + $st) }
     Write-Host ("scroll-top: " + $st)
     Start-Sleep -Milliseconds 400
