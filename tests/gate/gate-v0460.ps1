@@ -131,8 +131,10 @@ try {
     $pL = Start-Box $boxL
     if (-not $pL) { Write-Host 'FAIL: host did not come up (lang probe)'; Summarize-Stand 'gate-v0460' }
     try {
-        Start-Sleep -Milliseconds 2500
-        Assert-Log $boxL '\[Language\] Console=xx unknown code, inherited global language' 'L12_lang_unknown_log'
+        # poll, don't sleep-then-read: on a loaded runner the boot log flush
+        # took longer than a fixed 2500ms (gate run 52109864405: 21/22,
+        # L12 missed the line that the wave suite's p3 Wait-LogLine found)
+        Assert-LogWait $boxL '\[Language\] Console=xx unknown code, inherited global language' 'L12_lang_unknown_log' 8000
         Assert-Log $boxL 'FAULTED' 'L12_lang_no_fault' -Absent
     }
     finally {
