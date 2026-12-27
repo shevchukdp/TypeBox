@@ -119,45 +119,6 @@ try {
     Tb $tb @('dragself') | Out-Null
     Assert-LogWait $box 'dragout: data ok' 'L8_drag_payload'
 
-    # v0.46 lang-console probe on the downloaded bytes: pre-startup ini with
-    # an UNKNOWN [Language] Console= code must log the log-once inherit line
-    # (ASCII-safe log assert; the RU/EN console answers are covered by the
-    # wave suite in gate 4).
-    $boxL = New-ScratchBox $ReleaseDir
-    Copy-Item -LiteralPath $TbTest -Destination $boxL
-    $ini = "[UI]`r`nLanguage=en`r`n[Language]`r`nConsole=xx`r`n"
-    [System.IO.File]::WriteAllText((Join-Path $boxL 'TypeBox.ini'), $ini,
-        (New-Object System.Text.UTF8Encoding($false)))
-    $pL = Start-Box $boxL
-    if (-not $pL) { Write-Host 'FAIL: host did not come up (lang probe)'; Summarize-Stand 'gate-v0460' }
-    try {
-        # poll, don't sleep-then-read: on a loaded runner the boot log flush
-        # took longer than a fixed 2500ms (gate run 52109864405: 21/22,
-        # L12 missed the line that the wave suite's p3 Wait-LogLine found;
-        # still missing at 8s polling in 52110835463 - diag dump below)
-        # gate run 52117005956 diag: after 8s the box log held ONLY the first
-        # line ('headless test mode ON') - the box host boots slowly under the
-        # runner's load, so wait for the boot-complete line first (30s), then
-        # the unknown-code line (10s)
-        $langRegex = '\[Language\] Console=xx unknown code, inherited global language'
-        $startedOk = Wait-LogLine $boxL 'TypeBox 0\.46\.0 started;' 30000
-        $langOk = if ($startedOk) { Wait-LogLine $boxL $langRegex 10000 } else { $false }
-        if (-not $langOk) {
-            $iniPath = Join-Path $boxL 'TypeBox.ini'
-            $iniDump = [System.IO.File]::ReadAllText($iniPath)
-            $iniMarked = $iniDump.Replace([string][char]13, '<CR>').Replace([string][char]10, '<LF>')
-            Write-Host ('diag boxL ini: ' + $iniMarked)
-            $ld = @(Read-BoxLog $boxL)
-            Write-Host ('diag startedOk: ' + $startedOk + ' | boxL log lines: ' + $ld.Count)
-            foreach ($x in ($ld | Select-Object -Last 40)) { Write-Host ('diag | ' + $x) }
-        }
-        Assert-Ok $langOk 'L12_lang_unknown_log' 'no line matches the unknown-code log; see diag dump'
-        Assert-Log $boxL 'FAULTED' 'L12_lang_no_fault' -Absent
-    }
-    finally {
-        Stop-Box $pL
-    }
-
     $guardAfter = Get-GuardPids
     $newCmd = @($guardAfter.Cmd | Where-Object { $guardBefore.Cmd -notcontains $_ })
     $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
@@ -165,6 +126,42 @@ try {
 }
 finally {
     Stop-Box $p
+}
+
+# v0.46 lang-console probe on the downloaded bytes: a pre-startup ini with an
+# UNKNOWN [Language] Console= code must log the log-once inherit line (ASCII-
+# safe log assert; the RU/EN console answers are covered by the wave suite in
+# gate 4). The probe box must run while NO other TypeBox instance is alive:
+# the single-instance mutex name (TypeBox_SingleInstance) is GLOBAL, so a
+# second start forwards to the first instance and exits after writing only
+# its first log line (gate runs 52109864405..52118919990: L12 sat inside
+# gate 3 while the main box was still alive, and the probe box log held only
+# 'headless test mode ON').
+$boxL = New-ScratchBox $ReleaseDir
+Copy-Item -LiteralPath $TbTest -Destination $boxL
+$ini = "[UI]`r`nLanguage=en`r`n[Language]`r`nConsole=xx`r`n"
+[System.IO.File]::WriteAllText((Join-Path $boxL 'TypeBox.ini'), $ini,
+    (New-Object System.Text.UTF8Encoding($false)))
+$pL = Start-Box $boxL
+if (-not $pL) { Write-Host 'FAIL: host did not come up (lang probe)'; Summarize-Stand 'gate-v0460' }
+try {
+    $langRegex = '\[Language\] Console=xx unknown code, inherited global language'
+    $startedOk = Wait-LogLine $boxL 'TypeBox 0\.46\.0 started;' 30000
+    $langOk = if ($startedOk) { Wait-LogLine $boxL $langRegex 10000 } else { $false }
+    if (-not $langOk) {
+        $iniPath = Join-Path $boxL 'TypeBox.ini'
+        $iniDump = [System.IO.File]::ReadAllText($iniPath)
+        $iniMarked = $iniDump.Replace([string][char]13, '<CR>').Replace([string][char]10, '<LF>')
+        Write-Host ('diag boxL ini: ' + $iniMarked)
+        $ld = @(Read-BoxLog $boxL)
+        Write-Host ('diag startedOk: ' + $startedOk + ' | boxL log lines: ' + $ld.Count)
+        foreach ($x in ($ld | Select-Object -Last 40)) { Write-Host ('diag | ' + $x) }
+    }
+    Assert-Ok $langOk 'L12_lang_unknown_log' 'no line matches the unknown-code log; see diag dump'
+    Assert-Log $boxL 'FAULTED' 'L12_lang_no_fault' -Absent
+}
+finally {
+    Stop-Box $pL
 }
 
 Write-Host "== gate 4: wave suite on the downloaded bytes =="
