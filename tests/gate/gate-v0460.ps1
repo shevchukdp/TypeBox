@@ -135,16 +135,21 @@ try {
         # took longer than a fixed 2500ms (gate run 52109864405: 21/22,
         # L12 missed the line that the wave suite's p3 Wait-LogLine found;
         # still missing at 8s polling in 52110835463 - diag dump below)
+        # gate run 52117005956 diag: after 8s the box log held ONLY the first
+        # line ('headless test mode ON') - the box host boots slowly under the
+        # runner's load, so wait for the boot-complete line first (30s), then
+        # the unknown-code line (10s)
         $langRegex = '\[Language\] Console=xx unknown code, inherited global language'
-        $langOk = Wait-LogLine $boxL $langRegex 8000
+        $startedOk = Wait-LogLine $boxL 'TypeBox 0\.46\.0 started;' 30000
+        $langOk = if ($startedOk) { Wait-LogLine $boxL $langRegex 10000 } else { $false }
         if (-not $langOk) {
             $iniPath = Join-Path $boxL 'TypeBox.ini'
             $iniDump = [System.IO.File]::ReadAllText($iniPath)
             $iniMarked = $iniDump.Replace([string][char]13, '<CR>').Replace([string][char]10, '<LF>')
             Write-Host ('diag boxL ini: ' + $iniMarked)
             $ld = @(Read-BoxLog $boxL)
-            Write-Host ('diag boxL log lines: ' + $ld.Count)
-            foreach ($x in ($ld | Select-Object -Last 25)) { Write-Host ('diag | ' + $x) }
+            Write-Host ('diag startedOk: ' + $startedOk + ' | boxL log lines: ' + $ld.Count)
+            foreach ($x in ($ld | Select-Object -Last 40)) { Write-Host ('diag | ' + $x) }
         }
         Assert-Ok $langOk 'L12_lang_unknown_log' 'no line matches the unknown-code log; see diag dump'
         Assert-Log $boxL 'FAULTED' 'L12_lang_no_fault' -Absent
