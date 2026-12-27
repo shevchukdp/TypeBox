@@ -182,8 +182,23 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       suite 25/25, audit-words OK, artifact 17943554945, archive at
       /home/shdp/content/TypeBox-releases/v0.45.0/). build.yml Package step permanent fix
       (ship sidecar manifests) committed with this line.
-- [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
-      move to a later wave after the plugin ladder.
+- [ ] **v0.46.0 `lang-console`** - everyone wave step 1 (RI3 #222): `[Language]
+      Console=<code>` console-page language slot: i18n `g_consoleLang` + `Lc()`
+      resolver + `ConsoleLangFromCode` (exact kLangs, no auto-detect) +
+      `ApplyConsoleLang()` at boot and Settings apply; 83 console-surface call
+      sites L(->Lc( (RunInternal/RunUtilityCommands/PaintStatusBar/Submit/
+      DdUpdate/ShowConsoleMenu/EditProc cue); Settings/tray/updater keep L(;
+      TypeBox.ini [Language] section (key commented = off); unknown code
+      inherits global + one log line per apply. Host commit 9f4ab87 (review
+      nim-code: SAFE, 80/80 converted lines). Remaining: wave suite
+      test-v0460 (19 asserts x2) + gate-v0460 + shot-lang-console + ci-wave
+      v0460 in CI, regression 10/10, docs, vision-read, tag v0.46.0 via API,
+      release (image-led RU body, claim|evidence), downloaded-bytes gate
+      (56-entry zip carries the five sidecars - build.yml f403e8a fix),
+      archive /home/shdp/content/TypeBox-releases/v0.46.0/, playbook journal
+      row, RU report.
+- [ ] Original v0.40 "everyone" items (UIA provider, font cascade) move to a
+      later wave after the plugin ladder (per-page language is v0.46.0).
 - [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),
       release, gate on downloaded bytes, archive, playbook journal row, RU report.
 

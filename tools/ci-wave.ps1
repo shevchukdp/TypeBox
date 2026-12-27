@@ -22,6 +22,7 @@ function Get-WaveConfig {
         'v0430' { return @{ Word = 'du'; Cmd = 'du Plugins 1'; Headline = 'du wave - directory sizes top-N entries, offline read-only scan'; Out = 'docs/screenshots/du.png' } }
         'v0440' { return @{ Word = 'port'; Cmd = 'port'; Headline = 'port wave - TCP/UDP owning PID lookup plus guarded kill'; Out = 'docs/screenshots/port.png' } }
         'v0450' { return @{ Word = 'aliases-browse'; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
+        'v0460' { return @{ Word = 'lang-console'; Cmd = ''; Headline = 'lang-console wave - [Language] Console=ru runs the console page in RU while Settings stay EN'; Out = 'docs/screenshots/lang-console.png'; Shot = 'lang-console' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -96,6 +97,10 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # v0.45 adds no command word: the composite is a Settings > Aliases
     # capture (TYPEBOX_BROWSE_PATH probe pick) instead of the plugin shot.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-aliases-browse.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'lang-console') {
+    # v0.46 adds no command word either: the composite is a headless console
+    # capture (RU /help answer under [Language] Console=ru) + log evidence.
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-lang-console.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
 }

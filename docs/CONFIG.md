@@ -542,6 +542,21 @@ writes this key; Apply switches the whole UI immediately (Arabic also mirrors th
 drop-down RTL). Portable community overrides live in `lang\<code>.ini` next to the
 exe — see [LANGUAGE.md](LANGUAGE.md).
 
+### `[Language]` — per-page language override (TypeBox 0.46.0)
+```ini
+[Language]
+Console = ru   ; en ru uk de fr es pt it zh ja ko ar tr pl vi hi id sw af am
+```
+Runs the **console page only** (command answers, drop-down rows, the console
+menu/cue/status bar) in the given language while everything else — the Settings
+dialog, the tray, updater dialogs — follows `[UI] Language`. The key is
+optional and off by default: no key or an empty value inherits `[UI] Language`;
+a code outside the 20 known languages also inherits and logs exactly one line
+per apply (`[Language] Console=<code> unknown code, inherited global language`).
+No settings-page key writes this section (host-side INI feature); a Settings
+Apply re-reads the INI, so editing the file and pressing Apply switches the
+console language live.
+
 `Headless = 1` turns on the **headless test mode** (TypeBox 0.27.0), so automated
 suites can never disturb a human at the keyboard. Any one switch is enough:
 `[UI] Headless=1` in the INI, the `--headless-tests` command line, or the

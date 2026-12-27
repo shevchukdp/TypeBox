@@ -36,6 +36,14 @@ tests/
   gate/gate-v0450.ps1      release-bytes gate: version pin + roster 24 (no new dll) +
                           browse probe (picked line + Action filled) + carried laws +
                           the wave suite on downloaded bytes
+  suites/test-v0460.ps1    v0.46.0 "lang-console" wave suite - 19 asserts in 4 phases
+                          (console RU while settings stay EN; full-inherit RU;
+                          unknown-code EN fallback + log-once line; explicit
+                          ru-on-ru); RU literals from UTF-16 units, RU maintext
+                          via a UTF-8 .NET redirect (PS 5.1 console codepage)
+  gate/gate-v0460.ps1      release-bytes gate: version pin + roster 24 (no new dll,
+                          five sidecar manifests) + carried laws + unknown-code
+                          log-once probe on the downloaded bytes + the wave suite
   suites/test-aliases-browse.ps1
                           Settings > Aliases Browse button - RU/EN labels, headless
                           TYPEBOX_BROWSE_PATH injection into Action, INI writeback,
@@ -46,6 +54,11 @@ tests/
                           v0.45 composite: Settings > Aliases capture with the
                           probe-filled Action edit + real log evidence (no plugin
                           word in this wave, so shot-wave does not apply)
+  ../tests/shot-lang-console.ps1
+                          v0.46 composite: headless console PrintWindow capture
+                          (RU /help answer under Console=ru) + read-back answer
+                          + log evidence (unknown-code log-once, EN /help
+                          suppression line, plugdebug roster line)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
                           regression, shot; commits PNG on main pushes)
   regress/regress.ps1     v0.17.0...v0.38.0 carried-contract regression on the

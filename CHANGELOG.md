@@ -3,6 +3,17 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.46.0] - 2026-12-27
+
+### Console page language - make `/help` answer in Russian while the settings stay in English
+
+![lang-console](docs/screenshots/lang-console.png)
+
+- **Per-page language override (RI3 #222)** - a new optional INI key `[Language] Console=<code>` runs the **console page** (command answers like `/help` and `/welcome`, drop-down rows, the console menu/cue/status bar) in a different language from the rest of the app: `[UI] Language=en` + `[Language] Console=ru` answers the console in Russian while the Settings dialog, tray and updater dialogs stay English. No key (or an empty value) = the console inherits `[UI] Language`. No new command word, no plugin touched - the 24-plugin roster stays unchanged.
+- **Unknown code = inherit + one log line** - `Console=xx` (anything outside the 20 known codes) silently falls back to the global language but logs exactly one line per apply: `[Language] Console=xx unknown code, inherited global language`.
+- **Implementation** - a new i18n slot `g_consoleLang` + the `Lc()` resolver (a mirror of `L()` whose tiers index the console-page language); `ConsoleLangFromCode` is exact-match against `kLangs` only (no auto-detect tail); `ApplyConsoleLang()` runs at boot and on Settings apply (a re-read picks the key up); 83 console-surface call sites switched `L(` -> `Lc(`, Settings/tray/updater surfaces keep `L(`.
+- **Tests** - wave suite `tests/suites/test-v0460.ps1` (19 asserts in 4 phases: console RU while settings stay EN; full-inherit RU; unknown-code EN fallback with the log-once line; explicit ru-on-ru) run twice per release law; `tests/gate/gate-v0460.ps1` gates the downloaded release bytes including the unknown-code log probe; CI wave QA runs the suite on every push.
+
 ## [0.45.0] - 2026-12-26
 
 ### Alias editor - pick the action file with a Browse button instead of typing paths

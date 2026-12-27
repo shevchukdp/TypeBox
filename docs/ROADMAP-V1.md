@@ -1,11 +1,15 @@
 # TypeBox — the road to v1.0 and v1.5
 
-Research + master plan, 2026-11-18. Baseline: **v0.45.0 shipped 2026-12-26** (24 plugins;
+Research + master plan, 2026-11-18. Baseline: **v0.46.0 in flight 2026-12-27** (24 plugins;
+lang-console wave: `[Language] Console=<code>` per-page console-language slot (RI3 #222),
+`Lc()` i18n resolver, unknown-code log-once inherit; previous v0.45.0 shipped 2026-12-26 —
 alias editor Browse wave: Settings > Aliases `Browse...` button + native chooser + headless
-suppression + `TYPEBOX_BROWSE_PATH` probe, no new command word, 24-dll roster unchanged); previous v0.44.0
-shipped 2026-12-26.
-Status 2026-12-26: v0.45.0 "aliases-browse" closes the plugin ladder aftermath (agreed ladder complete: cron -> httpcode -> cleantemp -> du -> port);
-the next wave is **everyone** (per-page language S -> font cascade M -> UIA provider L, see §3 of RESEARCH_PLAN).
+suppression + `TYPEBOX_BROWSE_PATH` probe, no new command word, 24-dll roster unchanged;
+previous v0.44.0 shipped 2026-12-26.
+Status 2026-12-27: v0.45.0 "aliases-browse" closed the plugin ladder aftermath (agreed
+ladder complete: cron -> httpcode -> cleantemp -> du -> port); v0.46.0 takes the first step of the
+**everyone** wave (per-page language S), leaving font cascade M -> UIA provider L
+(see §3 of RESEARCH_PLAN).
 the QA stand (`tests/`) is rebuilt, CMake-integrated (audit-words + wave_qa) and back in git.
 Companion docs: [ROADMAP-50.md](ROADMAP-50.md) (item backlog #1–300),
 [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md) (audit + v0.39 recovery spec + transfer checklist),
@@ -127,6 +131,7 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.43.0** | **du** *(plugin ladder wave 4)* | ① `du` plugin (RI3 #233): offline read-only directory totals + top-N entries at depth 1-6, capped marker, ET rows, sidecar manifest word `du`; ② 23-plugin roster; audit-words + wave suite (21 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
 | **v0.44.0** | **port** *(plugin ladder wave 5)* | ① `port` plugin: TCP/UDP owning PID lookup via iphlpapi tables (`GetExtendedTcpTable`/`GetExtendedUdpTable`), guarded `port kill N` two-strike confirm + headless dry-run `would kill`, validation, ET rows, sidecar manifest word `port`; ② 24-plugin roster; audit-words + wave suite (30 asserts x2) + regression 10/10 in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
 | **v0.45.0** | **aliases-browse** *(alias editor aid wave)* | ① Settings > Aliases `Browse...` button: native `GetOpenFileNameW` chooser fills the action edit (quoted paths), headless suppression log `browse: [headless] dialog suppressed: [Browse...] file chooser`, `TYPEBOX_BROWSE_PATH` probe for suites, `STR_AL_BROWSE` i18n at pack tail; ② no new command word (word law untouched), 24-plugin roster unchanged; wave suite (25 asserts x2) + aliases suite in CI; downloaded-bytes gate on release — **✅ shipped 2026-12-26** |
+| **v0.46.0** | **lang-console** *(everyone wave, step 1 — per-page language, RI3 #222)* | ① `[Language] Console=<code>` INI slot runs the console page (command answers, drop-down rows, console menu/cue/status bar) in its own language while Settings/tray/updater keep `[UI] Language`; empty/absent key inherits, unknown code inherits + logs one line per apply; `g_consoleLang` slot + `Lc()` resolver (mirror of `L()`), `ApplyConsoleLang()` at boot and Settings apply, 83 console-surface call sites `L(`→`Lc(`; ② no new command word (host-side INI feature), 24-plugin roster unchanged; wave suite (19 asserts x2) in CI; downloaded-bytes gate on release — **in flight 2026-12-27** |
 
 ### Planned waves (order = dependency order; swap freely, keep the ladder invariants)
 | Ver | Codename | Items (RI refs) | Sizes |
@@ -142,7 +147,7 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.43.0** | du *(plugin ladder wave 4 - shipped above)* | `du <dir> [depth]` top-N directory sizes, honest progress — **✅ shipped 2026-12-26** | M |
 | **v0.44.0** | port *(plugin ladder wave 5 - shipped above)* | `port [N]` TCP/UDP -> owning PID (`GetExtendedTcpTable`), `port kill N` behind danger-gate + headless dry-run — **✅ shipped 2026-12-26** | M |
 | **v0.45.0** | aliases-browse *(shipped above)* | Settings > Aliases `Browse...` button + native chooser + headless suppression + probe, no new word — **✅ shipped 2026-12-26** | S |
-| *(next)* | everyone | per-page language override `[Language] Console=ru` (RI3 #222, S) -> font fallback cascade (`[Font] Cascade=`, RI3 #217, M) -> UIA provider prototype (ROADMAP #76/RI2 #184, L, time-boxed with decision gate per RESEARCH_PLAN §3.1) | S · M · L |
+| **v0.46.0** | everyone *(step 1 — in flight above)* | per-page language override `[Language] Console=ru` (RI3 #222, S) — remaining: font fallback cascade (`[Font] Cascade=`, RI3 #217, M) -> UIA provider prototype (ROADMAP #76/RI2 #184, L, time-boxed with decision gate per RESEARCH_PLAN §3.1) | S · M · L |
 | **v1.0.0** | **platform** | ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0); **Authenticode code signing** — SignPath OSS or Azure Trusted Signing (the v0.35 Defender `Bearfoos.A!ml` FP on the unsigned build is the business case; CI signs the artifact, zip stays canonical); **installer story** — portable zip canonical + `winget` manifest PR + optional `install.ps1` (scoop/choco manifests optional follow-ups, the Wox distribution table); docs site pass (every feature one screenshot, CONFIG completeness audit); E2E matrix run (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade check); `/update` weekly-consent check (typed once); **`/perf` report card green on the §4b budgets**; branding/release-notes polish pass; README comparison table gains CmdPal + Raycast columns | L |
 
 **Ladder invariants:** ≥1 user-visible "screenshot moment" per wave · new words pass
