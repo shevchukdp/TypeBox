@@ -170,18 +170,20 @@ public static class LangShotNative
     static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     // The main edit is a SINGLE-LINE control (ES_AUTOHSCROLL, no
-    // ES_MULTILINE): the /help answer is one long line and the view sits at
-    // the END of it (caret at end after EM_SETSEL(0,-1) selects all). Move
-    // the caret to position 0 - ES_AUTOHSCROLL then scrolls the line start
-    // (the RU help head) into view. (CI 52104808168: a vertical WM_VSCROLL
-    // SB_TOP is a no-op on a single-line edit.)
-    public static string ScrollEditTop(string cls)
+    // ES_MULTILINE): the /help answer is one long line and the view parks at
+    // the END of it (caret at end after EM_SETSEL(0,-1) selects all). The RU
+    // help head sits mid-line (char ~400), past the visible width, so put
+    // the caret AT the head (EM_SETSEL n,n) - ES_AUTOHSCROLL then scrolls the
+    // head into view. (CI 52104808168: a vertical WM_VSCROLL SB_TOP is a
+    // no-op on a single-line edit; caret-at-0 still hides the mid-line head.)
+    public static string CaretAt(string cls, int start)
     {
         IntPtr h = FindWindow(cls, null);
         if (h == IntPtr.Zero) return "window not found: " + cls;
         IntPtr e = FindWindowEx(h, IntPtr.Zero, "EDIT", null);
         if (e == IntPtr.Zero) return "no EDIT child: " + cls;
-        PostMessage(e, 0x00B1, 0, 0); // EM_SETSEL (0, 0): caret to line start
+        IntPtr p = (IntPtr)start;
+        PostMessage(e, 0x00B1, p, p); // EM_SETSEL (start, start): caret to char
         return "ok edit=" + (uint)e;
     }
 
@@ -339,12 +341,16 @@ try {
     if ($answer -notlike ("*" + $ruHelpHead + "*")) {
         throw ('console page did not follow [Language] Console=ru: [' + $answer + ']')
     }
-    # keep the RU answer in the edit for the capture, and move the caret to
-    # the line start so the RU help head is inside the visible 960x150
-    # capture (single-line edit: the view was parked at the line end)
-    $st = [LangShotNative]::ScrollEditTop('TypeBoxMain')
-    if ($st -notlike 'ok edit=*') { throw ('scroll-top failed: ' + $st) }
-    Write-Host ("scroll-top: " + $st)
+    # keep the RU answer in the edit for the capture, and park the caret at
+    # the RU help head so it is inside the visible 960x150 capture (the
+    # single-line edit parks at the line end; the head is mid-line, char ~400,
+    # past the visible width - a caret AT the head scrolls it into view)
+    $headPos = $answer.IndexOf($ruHelpHead)
+    if ($headPos -lt 0) { throw 'RU help head not found in the answer' }
+    $headPos = [Math]::Max(0, $headPos - 6)   # a little lead-in context
+    $st = [LangShotNative]::CaretAt('TypeBoxMain', $headPos)
+    if ($st -notlike 'ok edit=*') { throw ('caret-at-head failed: ' + $st) }
+    Write-Host ("caret-at-head: " + $st + " pos=" + $headPos)
     Start-Sleep -Milliseconds 400
     $conPng = Join-Path $capDir 'console-ru.png'
     [void](Capture-Window -Class 'TypeBoxMain' -Path $conPng -FillR 24 -FillG 26 -FillB 32)
