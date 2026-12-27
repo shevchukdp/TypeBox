@@ -169,11 +169,19 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       498034924, tag build 51895960559 success, gate on downloaded bytes 51896559021
       success (gate-v0440 16/16 + wave suite 30/30, zip 2339096 B sha256 87d890f8..., archive
       at /home/shdp/content/TypeBox-releases/v0.44.0/).
-- [ ] **v0.45.0 `aliases-browse`** - Settings > Aliases `Browse...` button: native
+- [x] **v0.45.0 `aliases-browse`** - Settings > Aliases `Browse...` button: native
       GetOpenFileNameW chooser fills the Action edit (quoted paths), headless suppression
       + TYPEBOX_BROWSE_PATH probe, no new word; 24-plugin roster unchanged; wave suite
       test-v0450 delegates to test-aliases-browse (25 asserts x2); gate-v0450 + composite
-      shot-aliases-browse. CI green pending.
+      shot-aliases-browse. CI build run 52023104763 success (suite 25/25 x2, regression
+      10/10), composite aliases-browse.png 146590 B visually read (local spark02 vision:
+      PASS); tag v0.45.0 (commit 990812e), release id 498999087, tag build 52029035595
+      success; zip asset re-uploaded with the five sidecars (2343598 B sha256 1ca795d9...,
+      56 zip entries; first gate run 52029411220 failed 18/20 on missing sidecars - v0.44.0
+      precedent); gate on downloaded bytes 52030068307 success (gate-v0450 20/20 + wave
+      suite 25/25, audit-words OK, artifact 17943554945, archive at
+      /home/shdp/content/TypeBox-releases/v0.45.0/). build.yml Package step permanent fix
+      (ship sidecar manifests) committed with this line.
 - [ ] Original v0.40 "everyone" items (UIA provider, font cascade, per-page language)
       move to a later wave after the plugin ladder.
 - [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),

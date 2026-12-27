@@ -157,6 +157,13 @@ jobs:
           New-Item -ItemType Directory -Path "$stage/TypeBox/Plugins" -Force | Out-Null
           Copy-Item build/TypeBox.exe "$stage/TypeBox/"
           Get-ChildItem build/*.dll | ForEach-Object { Copy-Item $_.FullName "$stage/TypeBox/Plugins/" -Force }
+          # sidecar manifests of the shipped plugin waves (v0.45: the v0.40-v0.44
+          # tag zips missed these and the asset was re-uploaded after the tag;
+          # the skeleton manifest stays out - the skeleton dll is not shipped
+          # and the host would log 'plugin load failed' for its orphan manifest)
+          Get-ChildItem examples/plugin_*/*.tbplugin.json |
+            Where-Object { $_.Directory.Name -ne 'plugin_skeleton' } |
+            ForEach-Object { Copy-Item $_.FullName "$stage/TypeBox/Plugins/" -Force }
           Copy-Item TypeBox.ini      "$stage/TypeBox/"
           Copy-Item README.md        "$stage/TypeBox/"
           Copy-Item LICENSE          "$stage/TypeBox/"
