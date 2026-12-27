@@ -380,7 +380,9 @@ try {
     foreach ($ln in $raw3) {
         $clean3 += ($ln -replace '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[[A-Z]+\] ', '')
     }
-    $pdLine = First-Line -Lines $clean3 -Regex '^/plugdebug: 24 \|'
+    # the log line is '/plugdebug: ' + full, and full itself starts with the
+    # localized 'plugdebug:' prefix -> the doubled prefix is the real format
+    $pdLine = First-Line -Lines $clean3 -Regex '^/plugdebug: plugdebug: 24 \|'
 
     Stop-Box $proc2
     $proc2 = $null
