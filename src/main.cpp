@@ -5452,19 +5452,32 @@ static void* CascadeFontRanges(HDC dc, void* buf) {
         tried = true;
         HMODULE g = GetModuleHandleW(L"gdi32.dll");   // gdi32 is up before any paint
         if (g) fn = (Fn)(void*)GetProcAddress(g, "GetFontUnicodeRanges");
+        // TEMP v0.47 debug: prove the shim resolved (removed once root-caused)
+        static int dbgN = 0;
+        if (dbgN++ < 3)
+            LogInfo(L"[Font] cascade: shim gdi32=" + std::to_wstring((uintptr_t)g) +
+                    L" fn=" + std::to_wstring((uintptr_t)fn));
     }
     return fn ? fn(dc, buf) : nullptr;
 }
 
 // Load the font's Unicode ranges into cf (caller must have cf.f selected in dc).
 static bool CascadeLoadRanges(CascadeFaceInfo& cf, HDC dc) {
+    // TEMP v0.47 debug: capped trace around the shim call (root-cause cycle)
+    static int dbgN = 0;
+    bool dbg = dbgN++ < 6;
+    if (dbg) LogInfo(L"[Font] cascade: ranges call begin face='" + cf.name + L"'");
     TbGLYPHSET* gs = (TbGLYPHSET*)CascadeFontRanges(dc, nullptr);
+    if (dbg) LogInfo(L"[Font] cascade: ranges call returned gs=" +
+                     std::to_wstring((uintptr_t)gs));
     if (!gs) return false;
     cf.ranges.clear();
     for (DWORD i = 0; i < gs->cRanges; ++i) {
         const TbUNISCRANGE& r = gs->ranges[i];
         if (r.dwLen) cf.ranges.push_back(std::make_pair((DWORD)r.dwStart, (DWORD)r.dwLen));
     }
+    if (dbg) LogInfo(L"[Font] cascade: ranges loaded n=" +
+                     std::to_wstring(cf.ranges.size()));
     LocalFree(gs);
     cf.ok = !cf.ranges.empty();
     return cf.ok;
@@ -5485,10 +5498,16 @@ static bool CascadeCovers(const CascadeFaceInfo& cf, DWORD cp) {
 // (CreateFontW failed or ranges unavailable) - caller drops the font.
 static bool CascadeMakeFace(CascadeFaceInfo& cf, const std::wstring& face,
                             int negHeight, bool bold) {
+    // TEMP v0.47 debug: capped trace (root-cause cycle)
+    static int dbgN = 0;
+    bool dbg = dbgN++ < 6;
+    if (dbg) LogInfo(L"[Font] cascade: makeface begin '" + face + L"'");
     cf.name = face;
     cf.f = CreateFontW(negHeight, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
         0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
         ANTIALIASED_QUALITY, FIXED_PITCH | FF_MODERN, face.c_str());
+    if (dbg) LogInfo(L"[Font] cascade: makeface CreateFontW=" +
+                     std::to_wstring((uintptr_t)cf.f));
     if (!cf.f) return false;
     HDC dc = GetDC(nullptr);
     HFONT old = (HFONT)SelectObject(dc, cf.f);
@@ -5498,6 +5517,8 @@ static bool CascadeMakeFace(CascadeFaceInfo& cf, const std::wstring& face,
     bool ok = CascadeLoadRanges(cf, dc);
     SelectObject(dc, old);
     ReleaseDC(nullptr, dc);
+    if (dbg) LogInfo(L"[Font] cascade: makeface done ok=" +
+                     std::wstring(ok ? L"1" : L"0"));
     return ok;
 }
 static void CascadeFreeFace(CascadeFaceInfo& cf) {
