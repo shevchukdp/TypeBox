@@ -140,7 +140,7 @@ try {
         if (-not $langOk) {
             $iniPath = Join-Path $boxL 'TypeBox.ini'
             $iniDump = [System.IO.File]::ReadAllText($iniPath)
-            $iniMarked = $iniDump.Replace([char]13, '<CR>').Replace([char]10, '<LF>')
+            $iniMarked = $iniDump.Replace([string][char]13, '<CR>').Replace([string][char]10, '<LF>')
             Write-Host ('diag boxL ini: ' + $iniMarked)
             $ld = @(Read-BoxLog $boxL)
             Write-Host ('diag boxL log lines: ' + $ld.Count)
