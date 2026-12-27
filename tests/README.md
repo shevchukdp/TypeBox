@@ -44,7 +44,7 @@ tests/
   gate/gate-v0460.ps1      release-bytes gate: version pin + roster 24 (no new dll,
                           five sidecar manifests) + carried laws + unknown-code
                           log-once probe on the downloaded bytes + the wave suite
-  suites/test-v0470.ps1    v0.47.0 "font-cascade" wave suite - 25 asserts in 4 phases
+  suites/test-v0470.ps1    v0.47.0 "font-cascade" wave suite - 26 asserts in 4 phases
                           (installed-faces roster log + CJK alias row + row geometry;
                           off-phase exact-old-behavior with no cascade log;
                           missing-face named-once + no crash; /reread picks up an

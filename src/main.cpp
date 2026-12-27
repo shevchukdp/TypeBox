@@ -5543,16 +5543,34 @@ static void DdEnsureFont() {
     CascadeFreePool(g_ddCascade);
     g_ddPrimary.name = ConsoleFontSuggestion(g_set.fontName.c_str());
     if (!g_set.fontCascade.empty()) {
+        // TEMP v0.47 debug (root-cause the CI crash): once-per-process pool
+        // build trace - removed once the crash is found.
+        static bool dbgDone = false;
+        bool dbgFirst = !dbgDone;
+        dbgDone = true;
+        if (dbgFirst)
+            LogInfo(L"[Font] cascade: dd pool build " +
+                    std::to_wstring(g_set.fontCascade.size()) + L" face(s)");
         CascadeLoadRanges(g_ddPrimary, dc);
         for (const auto& face : g_set.fontCascade) {
             CascadeFaceInfo cf;
             if (CascadeMakeFace(cf, face, negH, g_set.fontBold)) {
                 if (cf.tmH > rowH) rowH = cf.tmH;
+                if (dbgFirst)
+                    LogInfo(L"[Font] cascade: face '" + face + L"' ok ranges=" +
+                            std::to_wstring(cf.ranges.size()) + L" tmH=" +
+                            std::to_wstring(cf.tmH));
                 g_ddCascade.push_back(cf);
             } else if (cf.f) {
                 DeleteObject(cf.f);          // unusable face: never picked
+                if (dbgFirst)
+                    LogInfo(L"[Font] cascade: face '" + face + L"' CreateFont failed");
             }
         }
+        if (dbgFirst)
+            LogInfo(L"[Font] cascade: dd pool ready, pool=" +
+                    std::to_wstring(g_ddCascade.size()) + L" rowh=" +
+                    std::to_wstring(rowH));
     } else {
         g_ddPrimary.ranges.clear();
         g_ddPrimary.ok = false;

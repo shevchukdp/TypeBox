@@ -217,7 +217,7 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       edit stays a standard control (GDI font linking) - documented honestly in
       CONFIG.md; TypeBox.ini commented example; VERSION 0.46.0 -> 0.47.0.
       Cross-compile clean (x86_64-w64-mingw32-g++, full link with -lwinmm).
-      Release cycle in flight 2026-12-27: CI wave (test-v0470 25/25 x2,
+      Release cycle in flight 2026-12-27: CI wave (test-v0470 26/26 x2,
       regression 10/10, composite font-cascade.png vision-read), tag v0.47.0
       via API, release (image-led RU body), downloaded-bytes gate (gate-v0470 +
       wave suite, audit-words OK), zip with 5 sidecars, archive

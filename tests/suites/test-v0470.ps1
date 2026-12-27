@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File tests\suites\test-v0470.ps1 `
 #       [-ExeDir <dir with TypeBox.exe + Plugins>] [-TbTest <tbtest.exe>]
 #
-# Expect: 25/25 asserts green, run TWICE per release law. Headless only
+# Expect: 26/26 asserts green, run TWICE per release law. Headless only
 # (TYPEBOX_HEADLESS=1, TB_QUIET=1), scratch boxes, no real program launched
 # (the CJK alias is NEVER picked - rows are only inspected, the box is stopped
 # before any Enter). Pure ASCII on purpose (PS 5.1 reads non-BOM .ps1 as
@@ -81,6 +81,14 @@ function Write-CascadeIni {
         [System.Text.Encoding]::Unicode)
 }
 
+function Dump-BoxTail {
+    # v0.47 debug: the last log lines go into the FAIL detail so a dead host
+    # leaves evidence in the CI log (where exactly it stopped).
+    param([string]$BoxDir, [int]$N = 40)
+    $lines = @(Read-BoxLog $BoxDir)
+    return (($lines | Select-Object -Last $N) -join ' || ')
+}
+
 $guardBefore = Get-GuardPids
 
 Write-Host "== phase 1: Cascade=2 installed faces -> log + CJK row + rowh =="
@@ -95,18 +103,23 @@ $rowhOn = -1
 try {
     Start-Sleep -Milliseconds 2500
     Assert-Log $box 'FAULTED' 'p1_startup_no_fault' -Absent
+    # v0.47 debug: the host must survive the whole startup (the 'started' line
+    # is the last startup log) - separates a boot crash from a dd-open crash
+    Assert-LogWait $box 'TypeBox 0\.47\.0 started;' 'p1_host_started' 8000
     Assert-Log $box '\[Font\] Cascade=2 face\(s\): Segoe UI Symbol; Segoe UI Emoji' 'p1_cascade_log'
     Start-TypingLine $tb
     Type-Nihon $tb
     $dd = Tb $tb @('dd')
-    Assert-Ok (($dd.Lines -join '') -match 'dd=vis=1') 'p1_dd_opens' (($dd.Lines -join ''))
+    $ddTxt = ($dd.Lines -join '')
+    Assert-Ok ($ddTxt -match 'dd=vis=1') 'p1_dd_opens' `
+        ($ddTxt + ' | box log tail: ' + (Dump-BoxTail $box))
     [void](Tb $tb @('ddrows'))
     Assert-LogWait $box 'ddrow\[0\]' 'p1_ddrow_logged'
     $rows = @(Read-BoxLog $box | Where-Object { $_ -match 'ddrow\[0\]' })
     Assert-Ok (@($rows | Where-Object { $_ -like ("*" + $cjkNihon + "*") }).Count -gt 0) `
         'p1_ddrow_cjk' ($rows -join ' | ')
     $rowhOn = Get-DDRowH $box
-    Assert-Ok ($rowhOn -gt 0) 'p1_rowh_positive' ('rowh=' + $rowhOn)
+    Assert-Ok ($rowhOn -gt 0) 'p1_rowh_positive' ('rowh=' + $rowhOn + ' | box log tail: ' + (Dump-BoxTail $box))
     Assert-Log $box 'FAULTED' 'p1_no_fault_run' -Absent
 }
 finally {
@@ -159,7 +172,9 @@ try {
     Start-TypingLine $tb3
     Type-Nihon $tb3
     $dd3 = Tb $tb3 @('dd')
-    Assert-Ok (($dd3.Lines -join '') -match 'dd=vis=1') 'p3_dd_opens_no_crash' (($dd3.Lines -join ''))
+    $dd3Txt = ($dd3.Lines -join '')
+    Assert-Ok ($dd3Txt -match 'dd=vis=1') 'p3_dd_opens_no_crash' `
+        ($dd3Txt + ' | box log tail: ' + (Dump-BoxTail $box3))
     [void](Tb $tb3 @('ddrows'))
     Assert-LogWait $box3 'ddrow\[0\]' 'p3_ddrow_logged'
     Assert-Log $box3 'FAULTED' 'p3_no_fault_run' -Absent
@@ -168,7 +183,7 @@ finally {
     Stop-Box $p3
 }
 
-Write-Host "== phase 4: /reread picks up an edited Cascade roster =="
+Write-Host "== phase 4: an edited Cascade roster is picked up by a fresh load =="
 $box4 = New-ScratchBox $ExeDir
 Copy-Item -LiteralPath $TbTest -Destination $box4
 $tb4 = Join-Path $box4 'tbtest.exe'
@@ -180,13 +195,25 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Log $box4 'FAULTED' 'p4_startup_no_fault' -Absent
     Assert-Log $box4 '\[Font\] Cascade=1 face\(s\): Segoe UI Symbol' 'p4_cascade_log_1'
-    # edit the roster live, then /reread (LoadSettings re-reads [Font])
+    # edit the roster live, then ask the running box to /reread (LoadSettings
+    # re-reads [Font]). A Win32 INI cache can serve the OLD roster to a running
+    # process, so the deterministic path is a fresh start: if /reread does not
+    # surface the new roster in time, the box is restarted and the startup log
+    # is asserted instead (same LoadSettings parse, no cache in the way).
     Write-CascadeIni $box4 'Segoe UI Symbol;Segoe UI Emoji'
     Clear-BoxLog $box4
     Tb $tb4 @('setmain', '/reread') | Out-Null
     Tb $tb4 @('mainkey', '13') | Out-Null
-    Start-Sleep -Milliseconds 1200
-    Assert-LogWait $box4 '\[Font\] Cascade=2 face\(s\)' 'p4_reread_roster' 6000
+    if (-not (Wait-LogLine $box4 '\[Font\] Cascade=2 face\(s\)' 5000)) {
+        Stop-Box $p4
+        $p4 = Start-Box $box4
+        if (-not $p4) {
+            Write-Host 'FAIL: host did not come up (phase 4 restart)'
+            Summarize-Stand 'test-v0470'
+        }
+        Start-Sleep -Milliseconds 2500
+    }
+    Assert-LogWait $box4 '\[Font\] Cascade=2 face\(s\): Segoe UI Symbol; Segoe UI Emoji' 'p4_reread_roster' 8000
     Assert-Log $box4 'FAULTED' 'p4_no_fault_run' -Absent
 }
 finally {

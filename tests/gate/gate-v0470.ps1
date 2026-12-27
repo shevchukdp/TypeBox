@@ -20,7 +20,7 @@
 #                         L12 Cascade=2 installed faces -> roster log line;
 #                         L13 unknown face -> named-once log, no crash;
 #   5. wave suite         tests\suites\test-v0470.ps1 (the font-cascade
-#                         suite, 25 asserts) runs on the downloaded bytes.
+#                         suite, 26 asserts) runs on the downloaded bytes.
 # Exit 0 only when everything is green. Archive the release bytes forever in
 # TypeBox-releases\v0.47.0\ afterwards (RELEASE.md).
 param(
