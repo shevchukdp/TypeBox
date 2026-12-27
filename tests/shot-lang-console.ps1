@@ -169,16 +169,19 @@ public static class LangShotNative
     [DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-    // The /help answer lands in the edit caret-at-end, so a 960x150 console
-    // shows only the TAIL of the text. Scroll the standard EDIT child to the
-    // top (WM_VSCROLL SB_TOP) so the RU help head is inside the capture.
+    // The main edit is a SINGLE-LINE control (ES_AUTOHSCROLL, no
+    // ES_MULTILINE): the /help answer is one long line and the view sits at
+    // the END of it (caret at end after EM_SETSEL(0,-1) selects all). Move
+    // the caret to position 0 - ES_AUTOHSCROLL then scrolls the line start
+    // (the RU help head) into view. (CI 52104808168: a vertical WM_VSCROLL
+    // SB_TOP is a no-op on a single-line edit.)
     public static string ScrollEditTop(string cls)
     {
         IntPtr h = FindWindow(cls, null);
         if (h == IntPtr.Zero) return "window not found: " + cls;
         IntPtr e = FindWindowEx(h, IntPtr.Zero, "EDIT", null);
         if (e == IntPtr.Zero) return "no EDIT child: " + cls;
-        PostMessage(e, 0x0115, IntPtr.Zero, IntPtr.Zero); // WM_VSCROLL, SB_TOP
+        PostMessage(e, 0x00B1, 0, 0); // EM_SETSEL (0, 0): caret to line start
         return "ok edit=" + (uint)e;
     }
 
@@ -336,8 +339,9 @@ try {
     if ($answer -notlike ("*" + $ruHelpHead + "*")) {
         throw ('console page did not follow [Language] Console=ru: [' + $answer + ']')
     }
-    # keep the RU answer in the edit for the capture, and scroll the edit to
-    # the top so the RU help head is inside the visible 960x150 capture
+    # keep the RU answer in the edit for the capture, and move the caret to
+    # the line start so the RU help head is inside the visible 960x150
+    # capture (single-line edit: the view was parked at the line end)
     $st = [LangShotNative]::ScrollEditTop('TypeBoxMain')
     if ($st -notlike 'ok edit=*') { throw ('scroll-top failed: ' + $st) }
     Write-Host ("scroll-top: " + $st)
