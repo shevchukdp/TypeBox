@@ -164,6 +164,23 @@ public static class LangShotNative
     static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")]
     static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string cls, string title);
+    [DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    // The /help answer lands in the edit caret-at-end, so a 960x150 console
+    // shows only the TAIL of the text. Scroll the standard EDIT child to the
+    // top (WM_VSCROLL SB_TOP) so the RU help head is inside the capture.
+    public static string ScrollEditTop(string cls)
+    {
+        IntPtr h = FindWindow(cls, null);
+        if (h == IntPtr.Zero) return "window not found: " + cls;
+        IntPtr e = FindWindowEx(h, IntPtr.Zero, "EDIT", null);
+        if (e == IntPtr.Zero) return "no EDIT child: " + cls;
+        PostMessage(e, 0x0115, IntPtr.Zero, IntPtr.Zero); // WM_VSCROLL, SB_TOP
+        return "ok edit=" + (uint)e;
+    }
 
     public sealed class Shot { public Bitmap Bmp; public string Detail; }
 
@@ -319,7 +336,11 @@ try {
     if ($answer -notlike ("*" + $ruHelpHead + "*")) {
         throw ('console page did not follow [Language] Console=ru: [' + $answer + ']')
     }
-    # keep the RU answer in the edit for the capture
+    # keep the RU answer in the edit for the capture, and scroll the edit to
+    # the top so the RU help head is inside the visible 960x150 capture
+    $st = [LangShotNative]::ScrollEditTop 'TypeBoxMain'
+    if ($st -notlike 'ok edit=*') { throw ('scroll-top failed: ' + $st) }
+    Write-Host ("scroll-top: " + $st)
     Start-Sleep -Milliseconds 400
     $conPng = Join-Path $capDir 'console-ru.png'
     [void](Capture-Window -Class 'TypeBoxMain' -Path $conPng -FillR 24 -FillG 26 -FillB 32)
