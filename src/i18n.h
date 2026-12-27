@@ -1442,6 +1442,67 @@ static void SetLanguage(int idx) {
     LoadLangOverrides(idx);
 }
 
+// v0.46 (RI3 #222): per-page language override. The CONSOLE page (command
+// answers, drop-down rows, console menu/cue/status bar) may run in another
+// language than the rest of the app: [Language] Console=<code> in the ini.
+// g_consoleLang == -1 means "inherit the global [UI] Language". Settings
+// dialog, tray and updater dialogs keep L(). User overrides (lang\<code>.ini)
+// stay keyed to the global pack: console surfaces share the global file.
+static int g_consoleLang = -1;
+
+static void SetConsoleLang(int idx) {
+    if (idx < 0 || idx >= LANG_COUNT) idx = -1;
+    g_consoleLang = idx;
+}
+
+// "[Language] Console=<code>" -> index, or -1 (inherit global). Unlike
+// LangFromCode there is NO auto-detect tail: exact match in kLangs (an
+// optional -REGION suffix is stripped); empty, "auto" or unknown -> -1.
+static int ConsoleLangFromCode(const std::wstring& code) {
+    if (code.empty() || _wcsicmp(code.c_str(), L"auto") == 0) return -1;
+    std::wstring c = code;
+    size_t dash = c.find(L'-');
+    if (dash != std::wstring::npos) c = c.substr(0, dash);
+    for (int i = 0; i < LANG_COUNT; ++i)
+        if (_wcsicmp(c.c_str(), kLangs[i].code) == 0) return i;
+    return -1;
+}
+
+// Console-page resolver: L() with the pack/ctx/th/ex tiers taken from the
+// console page language (global one when unset). User-override tier and the
+// English backstop are identical to L().
+static const wchar_t* Lc(int id) {
+    int idx = (g_consoleLang >= 0 ? g_consoleLang : g_langIdx);
+    if (id < 0 || id >= STR_LAST) return L"?";
+    auto it = kKeyNames[id] ? g_i18nUser.find(std::wstring(I18nFromUtf8(kKeyNames[id])))
+                            : g_i18nUser.end();
+    if (it != g_i18nUser.end() && !it->second.empty()) return it->second.c_str();
+    const wchar_t* s = kPacks[idx]->items[id];
+    if (s && *s) return s;
+    if (id >= STR_CTX_UNDO && id <= STR_CTX_EXIT) {
+        const wchar_t* x = kCtxItems[idx][id - STR_CTX_UNDO];
+        if (x && *x) return x;
+        x = kCtxItems[LANG_EN][id - STR_CTX_UNDO];   // packs carry no ctx tail
+        if (x && *x) return x;
+        return L"?";
+    }
+    if (id >= STR_TH_BG && id <= STR_TH_PORTNOTE) {
+        const wchar_t* x = kThItems[idx][id - STR_TH_BG];
+        if (x && *x) return x;
+        x = kThItems[LANG_EN][id - STR_TH_BG];
+        if (x && *x) return x;
+        return L"?";
+    }
+    if (id >= STR_EX_SCRIPTS && id <= STR_AL_BROWSE) {
+        const wchar_t* x = kExItems[idx][id - STR_EX_SCRIPTS];
+        if (x && *x) return x;
+        x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail
+        if (x && *x) return x;
+        return L"?";
+    }
+    return kEn.items[id];
+}
+
 static const wchar_t* L(int id) {
     if (id < 0 || id >= STR_LAST) return L"?";
     // 1) portable user override  2) current pack  3) ctx table  4) English

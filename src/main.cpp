@@ -120,6 +120,10 @@ struct Settings {
     std::wstring priority = L"normal";
     // [UI] Language: auto | en ru uk de fr es pt it zh ja ko ar tr pl vi hi id sw af am
     std::wstring langCode = L"auto";
+    // [Language] Console (v0.46, RI3 #222): per-page override, CONSOLE page
+    // only (answers, drop-down rows, console menu/cue/status bar). Empty =
+    // inherit [UI] Language; unknown code = inherit + one log line.
+    std::wstring langConsole = L"";
     // [Theme] Name — cozy color scheme: cozy-dark paper-light midnight-blue
     // nord-frost solarized-dark solarized-light forest-night
     std::wstring theme = L"cozy-dark";
@@ -946,6 +950,7 @@ static void LoadSettings() {
     g_set.applyEnglish = ReadIniBool(L"Font", L"ApplyEnglish", false);
     g_set.priority = Lower(Trim(ReadIniStr(L"Show", L"Priority", L"normal")));
     g_set.langCode = Trim(ReadIniStr(L"UI", L"Language", L"auto"));
+    g_set.langConsole = Trim(ReadIniStr(L"Language", L"Console", L""));   // v0.46 (RI3 #222)
     g_set.theme    = Trim(ReadIniStr(L"Theme", L"Name", L"cozy-dark"));
 
     g_set.easyType   = ReadIniInt(L"Type", L"EasyType", 2);
@@ -1033,6 +1038,16 @@ static void LoadSettings() {
 // Load aliases from [Aliases] of TypeBox.ini and, when present, from a
 // legacy-style Config.ini next to the exe (pipe form:
 //   alias = action|param|dir|state|priori|comment).
+// v0.46 (RI3 #222): [Language] Console=<code> -> console page language.
+// Unknown code keeps the global language and logs once (per apply).
+static void ApplyConsoleLang() {
+    int cl = ConsoleLangFromCode(g_set.langConsole);
+    if (cl < 0 && !g_set.langConsole.empty())
+        LogInfo(L"[Language] Console=" + g_set.langConsole +
+                L" unknown code, inherited global language");
+    SetConsoleLang(cl);
+}
+
 static void LoadAliases() {
     g_aliases.clear();
 
@@ -2774,7 +2789,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             L"Ctrl+R searches your command history: type to filter, Enter runs the match,\n"
             L"another Ctrl+R cycles, Esc restores the line you were typing.\n"
             L"Shift+Enter kills the process started by the last alias.\n\n";
-        msg += std::wstring(L(STR_HELP_HEAD)) + L"\n"
+        msg += std::wstring(Lc(STR_HELP_HEAD)) + L"\n"
             L"/about /checkconfig /config /exit /help /hide /homedir\n"
             L"/inidir /inifiles /load /reread /settings /show /unload /welcome\n"
             L"TypeBox additions: /export <file>  /import <file>  /undo  /log  /sys  /openconfig  /path\n"
@@ -2801,7 +2816,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         }
         TbMessageBox(mainWnd, msg.c_str(), L"TypeBox — help", MB_OK | MB_ICONINFORMATION);
     } else if (c == L"/welcome") {              // v0.38: the onboarding tour, on demand
-        std::wstring msg = std::wstring(L(STR_OB_TOUR));
+        std::wstring msg = std::wstring(Lc(STR_OB_TOUR));
         if (g_headless) {                       // same law as /help: the line carries it
             std::wstring one = msg;
             for (auto& ch : one) if (ch == L'\n') ch = L' ';
@@ -2814,7 +2829,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
     } else if (c == L"/about") {
         std::wstring msg =
             L"TypeBox " + WVersion() + L"\n\n" +
-            std::wstring(L(STR_ABOUT_TEXT)) +
+            std::wstring(Lc(STR_ABOUT_TEXT)) +
             L"\n\nAuthor / Автор: Dima Shevchuk (D. Shevchuk)"
             L"\nhttps://github.com/shevchukdp/TypeBox"
             L"\nLicense / Лицензия: GPL-3.0";
@@ -2970,13 +2985,13 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         std::wstring name = Trim(RestWords(line));
         if (name.empty()) {
             LogInfo(L"/reload: usage");
-            InternalAnswer(mainWnd, L(STR_RLD_USAGE));
+            InternalAnswer(mainWnd, Lc(STR_RLD_USAGE));
         } else {
             Plugin* hit = nullptr;
             for (auto& p : g_plugins)
                 if (_wcsicmp(PluginKey(p).c_str(), name.c_str()) == 0) { hit = &p; break; }
             if (!hit) {
-                std::wstring ans = std::wstring(L(STR_RLD_NOPLG)) + L" " + name;
+                std::wstring ans = std::wstring(Lc(STR_RLD_NOPLG)) + L" " + name;
                 LogInfo(L"/reload: " + ans);
                 InternalAnswer(mainWnd, ans);
             } else {
@@ -3005,10 +3020,10 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 if (!cut.empty()) { a = cut; redact = true; }
             }
             std::wstring path = a;
-            if (path.empty()) { InternalAnswer(mainWnd, L(STR_EXP_USAGE)); return; }
+            if (path.empty()) { InternalAnswer(mainWnd, Lc(STR_EXP_USAGE)); return; }
             std::ofstream f(path.c_str(), std::ios::binary | std::ios::trunc);
             if (!f) {
-                wchar_t msg[512]; wsprintfW(msg, L(STR_EXP_BAD), path.c_str());
+                wchar_t msg[512]; wsprintfW(msg, Lc(STR_EXP_BAD), path.c_str());
                 InternalAnswer(mainWnd, msg);
                 LogError(L"history: cannot write " + path);
                 return;
@@ -3024,8 +3039,8 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 f << ++n << ",\"" << ToUtf8(q) << "\"\r\n";
             }
             f.close();
-            wchar_t msg[512]; wsprintfW(msg, L(STR_EXP_OK), n, path.c_str());
-            InternalAnswer(mainWnd, msg + (redact ? std::wstring(L(STR_EXP_RED)) : std::wstring()));
+            wchar_t msg[512]; wsprintfW(msg, Lc(STR_EXP_OK), n, path.c_str());
+            InternalAnswer(mainWnd, msg + (redact ? std::wstring(Lc(STR_EXP_RED)) : std::wstring()));
             LogInfo(L"history: exported " + std::to_wstring(n) + L" rows -> " + path +
                     (redact ? L" (redacted)" : L""));
             return;
@@ -3052,10 +3067,10 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         if (Lower(FirstWord(rest0)) == L"history") {
             size_t sp0 = rest0.find_first_of(L" \t");
             std::wstring path = sp0 == std::wstring::npos ? L"" : Trim(rest0.substr(sp0 + 1));
-            if (path.empty()) { InternalAnswer(mainWnd, L(STR_IMP_USAGE)); return; }
+            if (path.empty()) { InternalAnswer(mainWnd, Lc(STR_IMP_USAGE)); return; }
             std::ifstream f(path.c_str(), std::ios::binary);
             if (!f) {
-                wchar_t msg[512]; wsprintfW(msg, L(STR_IMP_BAD), path.c_str());
+                wchar_t msg[512]; wsprintfW(msg, Lc(STR_IMP_BAD), path.c_str());
                 InternalAnswer(mainWnd, msg);
                 LogError(L"history: cannot read " + path);
                 return;
@@ -3102,7 +3117,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 g_history.erase(g_history.begin(),
                                 g_history.end() - g_set.historyMax);
             SaveHistory();
-            wchar_t msg[512]; wsprintfW(msg, L(STR_IMP_OK), added, skipped);
+            wchar_t msg[512]; wsprintfW(msg, Lc(STR_IMP_OK), added, skipped);
             InternalAnswer(mainWnd, msg);
             LogInfo(L"history: imported " + std::to_wstring(added) + L" rows from " +
                     path + L" (" + std::to_wstring(skipped) + L" duplicates skipped)");
@@ -3187,7 +3202,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 if (kv.second.last > lastAny) lastAny = kv.second.last;
             }
         std::wstring ans;
-        if (v.empty()) ans = L(STR_DAY_NONE);
+        if (v.empty()) ans = Lc(STR_DAY_NONE);
         else {
             std::sort(v.begin(), v.end(),
                       [](const std::pair<int, std::wstring>& a,
@@ -3249,7 +3264,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                   [](const std::pair<int, std::wstring>& a,
                      const std::pair<int, std::wstring>& b) { return a.first > b.first; });
         std::wstring ans;
-        if (!total && top.empty()) ans = L(STR_STATS_EMPTY);
+        if (!total && top.empty()) ans = Lc(STR_STATS_EMPTY);
         else {
             std::wstring spark;
             for (int i = 0; i < 14; ++i) {
@@ -3258,8 +3273,8 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 if (lvl > 7) lvl = 7; if (lvl < 0) lvl = 0;
                 spark += kBlk[lvl];
             }
-            ans = std::wstring(L(STR_STATS_PRE)) + L" " + L(STR_STATS_DAYS) + L" " + spark +
-                  L" | " + L(STR_STATS_TOP) + L": ";
+            ans = std::wstring(Lc(STR_STATS_PRE)) + L" " + Lc(STR_STATS_DAYS) + L" " + spark +
+                  L" | " + Lc(STR_STATS_TOP) + L": ";
             int shown = 0;
             if (top.empty()) ans += L"-";
             for (auto& p : top) {
@@ -3269,7 +3284,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 ++shown;
             }
             if (!plugs.empty()) {
-                ans += std::wstring(L" | ") + L(STR_STATS_PLUG) + L": ";
+                ans += std::wstring(L" | ") + Lc(STR_STATS_PLUG) + L": ";
                 shown = 0;
                 for (auto& p : plugs) {
                     if (shown >= 5) { ans += L", ..."; break; }
@@ -3288,9 +3303,9 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         // who answered what, how often, how slow - and who faulted once and
         // was respectfully retired for the rest of the session.
         std::wstring ans, full;
-        if (g_plugins.empty()) { ans = L(STR_PLDBG_EMPTY); full = ans; }
+        if (g_plugins.empty()) { ans = Lc(STR_PLDBG_EMPTY); full = ans; }
         else {
-            ans = std::wstring(L(STR_PLDBG_PRE)) + L" " +
+            ans = std::wstring(Lc(STR_PLDBG_PRE)) + L" " +
                   std::to_wstring((int)g_plugins.size()) + L" | ";
             int shown = 0;
             full = ans;                                    // v0.36: the log keeps EVERYONE
@@ -3320,7 +3335,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
     } else if (c == L"/timers") {
         // v0.34 (ROADMAP #15): who is armed, and when.
         std::wstring ans;
-        if (g_timers.empty()) ans = L(STR_TIM_EMPTY);
+        if (g_timers.empty()) ans = Lc(STR_TIM_EMPTY);
         else {
             long long now = (long long)time(nullptr);
             ans = L"timers: " + std::to_wstring((int)g_timers.size()) + L" | ";
@@ -3344,12 +3359,12 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         size_t sp = line.find_first_of(L" \t");
         std::wstring a = sp == std::wstring::npos ? L"" : Trim(line.substr(sp + 1));
         std::wstring ans;
-        if (a.empty()) ans = L(STR_TIM_USAGE);
+        if (a.empty()) ans = Lc(STR_TIM_USAGE);
         else if (!_wcsicmp(a.c_str(), L"all")) {
             int n = (int)g_timers.size();
             g_timers.clear();
             SaveTimers();
-            wchar_t b[64]; wsprintfW(b, L(STR_TIM_CLEARED), n); ans = b;
+            wchar_t b[64]; wsprintfW(b, Lc(STR_TIM_CLEARED), n); ans = b;
         } else {
             int id = _wtoi(a.c_str());
             bool gone = false;
@@ -3357,9 +3372,9 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 if (g_timers[i].id == id) { g_timers.erase(g_timers.begin() + i); gone = true; break; }
             if (gone) {
                 SaveTimers();
-                wchar_t b[64]; wsprintfW(b, L(STR_TIM_CANCEL), id); ans = b;
+                wchar_t b[64]; wsprintfW(b, Lc(STR_TIM_CANCEL), id); ans = b;
             } else {
-                wchar_t b[64]; wsprintfW(b, L(STR_TIM_NOSUCH), id); ans = b;
+                wchar_t b[64]; wsprintfW(b, Lc(STR_TIM_NOSUCH), id); ans = b;
             }
         }
         LogInfo(L"/cancel " + a + L": " + ans);
@@ -3373,21 +3388,21 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         std::wstring ans;
         if (_wcsicmp(a.c_str(), L"off") == 0) {
             g_dndOn = false; g_dndUntil = 0;
-            ans = L(STR_DND_OFF);
+            ans = Lc(STR_DND_OFF);
         } else if (a.empty()) {
             if (g_dndOn) {                        // status while armed
-                if (g_dndUntil == 0) ans = L(STR_DND_ON);
+                if (g_dndUntil == 0) ans = Lc(STR_DND_ON);
                 else {
                     long long left = g_dndUntil - (long long)time(nullptr);
-                    if (left <= 0) { g_dndOn = false; ans = L(STR_DND_OFF); }
-                    else { wchar_t b[64]; wsprintfW(b, L(STR_DND_FOR), (int)((left + 59) / 60)); ans = b; }
+                    if (left <= 0) { g_dndOn = false; ans = Lc(STR_DND_OFF); }
+                    else { wchar_t b[64]; wsprintfW(b, Lc(STR_DND_FOR), (int)((left + 59) / 60)); ans = b; }
                 }
-            } else { g_dndOn = true; g_dndUntil = 0; ans = L(STR_DND_ON); }
+            } else { g_dndOn = true; g_dndUntil = 0; ans = Lc(STR_DND_ON); }
         } else {
             int mins = _wtoi(a.c_str());
-            if (mins < 1 || mins > 1440) ans = L(STR_DND_BAD);
+            if (mins < 1 || mins > 1440) ans = Lc(STR_DND_BAD);
             else { g_dndOn = true; g_dndUntil = (long long)time(nullptr) + mins * 60LL;
-                   wchar_t b[64]; wsprintfW(b, L(STR_DND_FOR), mins); ans = b; }
+                   wchar_t b[64]; wsprintfW(b, Lc(STR_DND_FOR), mins); ans = b; }
         }
         LogInfo(L"/dnd: " + ans);
         SetWindowTextW(g_edit, ans.c_str());
@@ -3406,7 +3421,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             if (i > s) urls.push_back(rest.substr(s, i - s));
         }
         if (urls.empty()) {
-            SetWindowTextW(g_edit, L(STR_TABS_NONE));
+            SetWindowTextW(g_edit, Lc(STR_TABS_NONE));
             SendMessageW(g_edit, EM_SETSEL, 0, -1);
             g_internalAnswer = true;
         } else {
@@ -3424,7 +3439,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
                 }
             }
             wchar_t ans[64];
-            wsprintfW(ans, L(STR_TABS_OPENED), opened);
+            wsprintfW(ans, Lc(STR_TABS_OPENED), opened);
             SetWindowTextW(g_edit, ans);
             SendMessageW(g_edit, EM_SETSEL, 0, -1);
             PlayTypeSound(opened ? 8 : 2);
@@ -4168,7 +4183,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
             ? MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY)
             : MonitorFromWindow(mainWnd, MONITOR_DEFAULTTONEAREST);
         if (!hm || !GetMonitorInfoW(hm, &mi)) return EXC_NONE;
-        if (rest.empty()) { ShowAnswer(mainWnd, L(STR_PO_USAGE)); return EXC_PLUGIN; }
+        if (rest.empty()) { ShowAnswer(mainWnd, Lc(STR_PO_USAGE)); return EXC_PLUGIN; }
         if (!_wcsicmp(rest.c_str(), L"reset")) {   // v0.27.1: release the slot
             g_posMoved = false;
             ShowAnswer(mainWnd, L"pos: back to [Show] geometry");
@@ -4190,7 +4205,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         GetPrivateProfileStringW(L"Positions", rest.c_str(), L"", val, 127, g_iniPath.c_str());
         if (!val[0]) {
             wchar_t msg[256];
-            wsprintfW(msg, L(STR_PO_NOPRESET), rest.c_str());
+            wsprintfW(msg, Lc(STR_PO_NOPRESET), rest.c_str());
             ShowAnswer(mainWnd, msg);
             return EXC_PLUGIN;
         }
@@ -4220,28 +4235,28 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
             if (g_awakeTimer) { KillTimer(mainWnd, g_awakeTimer); g_awakeTimer = 0; }
             SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
             LogInfo(L"stayawake: on (indefinite)");
-            ShowAnswer(mainWnd, L(STR_AW_ON));
+            ShowAnswer(mainWnd, Lc(STR_AW_ON));
             return EXC_PLUGIN;
         }
         if (_wcsicmp(rest.c_str(), L"off") == 0) {
             if (g_awakeTimer) { KillTimer(mainWnd, g_awakeTimer); g_awakeTimer = 0; }
             SetThreadExecutionState(ES_CONTINUOUS);
             LogInfo(L"stayawake: off");
-            ShowAnswer(mainWnd, L(STR_AW_OFF));
+            ShowAnswer(mainWnd, Lc(STR_AW_OFF));
             return EXC_PLUGIN;
         }
         const wchar_t* s = rest.c_str();
-        if (*s < L'0' || *s > L'9') { ShowAnswer(mainWnd, L(STR_AW_BADMIN)); return EXC_PLUGIN; }
+        if (*s < L'0' || *s > L'9') { ShowAnswer(mainWnd, Lc(STR_AW_BADMIN)); return EXC_PLUGIN; }
         int mins = 0;
         while (*s >= L'0' && *s <= L'9') { mins = mins*10 + (*s-L'0'); ++s; }
         while (*s == L' ') ++s;
-        if (*s || mins < 1 || mins > 1440) { ShowAnswer(mainWnd, L(STR_AW_BADMIN)); return EXC_PLUGIN; }
+        if (*s || mins < 1 || mins > 1440) { ShowAnswer(mainWnd, Lc(STR_AW_BADMIN)); return EXC_PLUGIN; }
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
         if (g_awakeTimer) KillTimer(mainWnd, g_awakeTimer);
         g_awakeTimer = 7788;
         SetTimer(mainWnd, 7788, (UINT)mins * 60000u, AwakeExpireCb);
         wchar_t msg[96];
-        wsprintfW(msg, L(STR_AW_ON_MIN), mins);
+        wsprintfW(msg, Lc(STR_AW_ON_MIN), mins);
         LogInfo(L"stayawake: on for " + rest + L" min");
         ShowAnswer(mainWnd, msg);
         return EXC_PLUGIN;
@@ -4426,20 +4441,20 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
     // `in 10m <cmd>` / `at 18:30 <cmd>` arm one shots; /timers lists, /cancel clears.
     if (w == L"in" || w == L"at") {
         std::vector<std::wstring> a = SplitWords(line);
-        if (a.size() < 3) { ShowAnswer(mainWnd, L(STR_SCH_USAGE)); return EXC_PLUGIN; }
+        if (a.size() < 3) { ShowAnswer(mainWnd, Lc(STR_SCH_USAGE)); return EXC_PLUGIN; }
         long long due = 0;
         std::wstring how;
         time_t now = time(nullptr);
         if (w == L"in") {
             long long secs = 0;
-            if (!ParseDur(a[1], secs)) { ShowAnswer(mainWnd, L(STR_SCH_BADDUR)); return EXC_PLUGIN; }
+            if (!ParseDur(a[1], secs)) { ShowAnswer(mainWnd, Lc(STR_SCH_BADDUR)); return EXC_PLUGIN; }
             due = (long long)now + secs;
             how = L"in " + Lower(a[1]);
         } else {
             int h = -1, m = -1;
             if (swscanf_s(a[1].c_str(), L"%d:%d", &h, &m) != 2 ||
                 h < 0 || h > 23 || m < 0 || m > 59) {
-                ShowAnswer(mainWnd, L(STR_SCH_BADAT)); return EXC_PLUGIN;
+                ShowAnswer(mainWnd, Lc(STR_SCH_BADAT)); return EXC_PLUGIN;
             }
             struct tm tb; localtime_s(&tb, &now);
             long long todayMid = (long long)now - (tb.tm_hour * 3600 + tb.tm_min * 60 + tb.tm_sec);
@@ -4450,7 +4465,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         std::wstring cmd;
         for (size_t i = 2; i < a.size(); ++i) { if (i > 2) cmd += L" "; cmd += a[i]; }
         if (cmd[0] == L'/' || StartsWithNoCase(cmd, L"in ") || StartsWithNoCase(cmd, L"at ")) {
-            ShowAnswer(mainWnd, L(STR_SCH_NOCMD)); // no timer recursion, no internal commands
+            ShowAnswer(mainWnd, Lc(STR_SCH_NOCMD)); // no timer recursion, no internal commands
             return EXC_PLUGIN;
         }
         TimerRec t;
@@ -4464,7 +4479,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         time_t d = (time_t)due; struct tm db; localtime_s(&db, &d);
         wchar_t when[32]; wsprintfW(when, L"%02d:%02d:%02d", db.tm_hour, db.tm_min, db.tm_sec);
         wchar_t msg[320];
-        wsprintfW(msg, L(STR_SCH_ARMED), t.id, how.c_str(), when, cmd.c_str());
+        wsprintfW(msg, Lc(STR_SCH_ARMED), t.id, how.c_str(), when, cmd.c_str());
         LogInfo(L"scheduled: armed #" + std::to_wstring(t.id) + L" due " + when + L": " + cmd);
         ShowAnswer(mainWnd, msg);
         return EXC_PLUGIN;
@@ -4478,9 +4493,9 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         std::wstring sub = a.size() > 1 ? Lower(a[1]) : L"";
         std::wstring ans;
         if (sub.empty() || sub == L"list") {
-            if (g_favorites.empty()) ans = L(STR_FAV_EMPTY);
+            if (g_favorites.empty()) ans = Lc(STR_FAV_EMPTY);
             else {
-                ans = std::wstring(L(STR_FAV_LISTP)) + L": " +
+                ans = std::wstring(Lc(STR_FAV_LISTP)) + L": " +
                       std::to_wstring((int)g_favorites.size()) + L" | ";
                 int shown = 0;
                 for (auto& fv : g_favorites) {
@@ -4493,7 +4508,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
             int n = (int)g_favorites.size();
             g_favorites.clear();
             SaveFavorites();
-            wchar_t m[96]; wsprintfW(m, L(STR_FAV_CLEAR), n);
+            wchar_t m[96]; wsprintfW(m, Lc(STR_FAV_CLEAR), n);
             ans = m;
             DdClose();
         } else {
@@ -4504,7 +4519,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
             for (auto& fv : g_favorites) {
                 if (!q.empty() && !StrStrIW(fv.c_str(), q.c_str())) continue;
                 if (!any) {
-                    ans = std::wstring(L(STR_FAV_LISTP)) + L": ";
+                    ans = std::wstring(Lc(STR_FAV_LISTP)) + L": ";
                     for (auto& fv2 : g_favorites)
                         if (q.empty() || StrStrIW(fv2.c_str(), q.c_str())) ++total;
                     ans += std::to_wstring(total) + L" | ";
@@ -4514,7 +4529,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                 if (shown) ans += L", ";
                 ans += fv; ++shown;
             }
-            if (!any) { ans = L(STR_FAV_EMPTY); }
+            if (!any) { ans = Lc(STR_FAV_EMPTY); }
         }
         LogInfo(L"favs: answered (" + (sub.empty() ? std::wstring(L"list") : sub) + L")");
         ShowAnswer(mainWnd, ans);
@@ -4530,13 +4545,13 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         std::vector<std::wstring> a = SplitWords(line);
         std::wstring what = a.size() > 1 ? Lower(a[1]) : L"status";
         if (what != L"on" && what != L"off" && what != L"status") {
-            ShowAnswer(mainWnd, L(STR_AUTO_BAD)); return EXC_PLUGIN;
+            ShowAnswer(mainWnd, Lc(STR_AUTO_BAD)); return EXC_PLUGIN;
         }
         std::wstring ans;
         if (what == L"on") {
-            if (g_headless) ans = L(STR_AUTO_WWRITE);
+            if (g_headless) ans = Lc(STR_AUTO_WWRITE);
             else {
-                HKEY hk; ans = L(STR_AUTO_OFF);
+                HKEY hk; ans = Lc(STR_AUTO_OFF);
                 if (RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr, 0,
                                     KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
                     wchar_t exe[MAX_PATH * 2] = {};
@@ -4545,11 +4560,11 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                     LONG rr = RegSetValueExW(hk, L"TypeBox", 0, REG_SZ,
                         (const BYTE*)val.c_str(), (DWORD)((val.size() + 1) * sizeof(wchar_t)));
                     RegCloseKey(hk);
-                    if (rr == ERROR_SUCCESS) ans = L(STR_AUTO_ON);
+                    if (rr == ERROR_SUCCESS) ans = Lc(STR_AUTO_ON);
                 }
             }
         } else if (what == L"off") {
-            if (g_headless) ans = L(STR_AUTO_WDELETE);
+            if (g_headless) ans = Lc(STR_AUTO_WDELETE);
             else {
                 HKEY hk;
                 if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0,
@@ -4557,7 +4572,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                     RegDeleteValueW(hk, L"TypeBox");      // missing value = fine
                     RegCloseKey(hk);
                 }
-                ans = L(STR_AUTO_OFF);
+                ans = Lc(STR_AUTO_OFF);
             }
         } else {                                          // status - read-only
             bool on = false; HKEY hk;
@@ -4567,7 +4582,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                      == ERROR_SUCCESS;
                 RegCloseKey(hk);
             }
-            ans = on ? L(STR_AUTO_ON) : L(STR_AUTO_OFF);
+            ans = on ? Lc(STR_AUTO_ON) : Lc(STR_AUTO_OFF);
         }
         LogInfo(L"autostart: " + what + L" -> " + ans);
         ShowAnswer(mainWnd, ans);
@@ -4899,8 +4914,8 @@ static void PaintStatusBar(HDC dc, RECT rc, int dpi) {
     SIZE sz; GetTextExtentPoint32W(dc, left.c_str(), (int)left.size(), &sz);
     x += sz.cx + Sc(dpi, 12);
 
-    const wchar_t* mode = g_set.easyType == 0 ? L(STR_ET_OFF)
-                        : g_set.easyType == 1 ? L(STR_ET_EASY) : L(STR_ET_LINUX);
+    const wchar_t* mode = g_set.easyType == 0 ? Lc(STR_ET_OFF)
+                        : g_set.easyType == 1 ? Lc(STR_ET_EASY) : Lc(STR_ET_LINUX);
     std::wstring themeName = ThemeAt(ThemeFromName(g_set.theme)).name;   // v0.15: customs too
     for (int pass = 0; pass < 2; ++pass) {
         const wchar_t* chip = pass == 0 ? mode : themeName.c_str();
@@ -5006,7 +5021,7 @@ static void Submit(HWND mainWnd) {
         if (SuSplit(line, suRest)) {
             if (suRest.empty()) {                       // bare `su`: console hint
                 LogInfo(L"su: usage hint shown");
-                SetWindowTextW(g_edit, L(STR_SU_HINT));
+                SetWindowTextW(g_edit, Lc(STR_SU_HINT));
                 SendMessageW(g_edit, EM_SETSEL, 0, -1);
                 return;                                 // console stays open
             }
@@ -5790,7 +5805,7 @@ static void DdUpdate(HWND mainWnd) {
         // v0.35 (RI3 #223/#225): the starred board - one header, the matches,
         // marks on the filter substring. No matches: no list, no theatre.
         std::wstring q = text.size() > 4 ? Trim(text.substr(4)) : L"";
-        items.push_back(L(STR_FAV_HDR)); marks.emplace_back(); score.push_back(0);
+        items.push_back(Lc(STR_FAV_HDR)); marks.emplace_back(); score.push_back(0);
         lay.push_back(0); sub.push_back(items[0]);         hdr.push_back(1);
         int real = 0;
         for (auto& fv : g_favorites) {
@@ -5832,8 +5847,8 @@ static void DdUpdate(HWND mainWnd) {
                 sub.insert(sub.begin() + at, t);
                 hdr.insert(hdr.begin() + at, 1);
             };
-            ins(0, L(STR_FAV_HDR));
-            if ((int)items.size() > nfav + 1) ins(nfav + 1, L(STR_FAV_HIST));
+            ins(0, Lc(STR_FAV_HDR));
+            if ((int)items.size() > nfav + 1) ins(nfav + 1, Lc(STR_FAV_HIST));
         }
     } else {
         bool firstWord = (b == 0);
@@ -6029,25 +6044,25 @@ enum { IDCT_UNDO = 9101, IDCT_CUT, IDCT_COPY, IDCT_PASTE, IDCT_SELALL,
 
 static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, IDCT_UNDO,    L(STR_CTX_UNDO));
-    AppendMenuW(menu, MF_STRING, IDCT_CUT,     L(STR_CTX_CUT));
-    AppendMenuW(menu, MF_STRING, IDCT_COPY,    L(STR_CTX_COPY));
-    AppendMenuW(menu, MF_STRING, IDCT_PASTE,   L(STR_CTX_PASTE));
-    AppendMenuW(menu, MF_STRING, IDCT_SELALL,  L(STR_CTX_SELALL));
+    AppendMenuW(menu, MF_STRING, IDCT_UNDO,    Lc(STR_CTX_UNDO));
+    AppendMenuW(menu, MF_STRING, IDCT_CUT,     Lc(STR_CTX_CUT));
+    AppendMenuW(menu, MF_STRING, IDCT_COPY,    Lc(STR_CTX_COPY));
+    AppendMenuW(menu, MF_STRING, IDCT_PASTE,   Lc(STR_CTX_PASTE));
+    AppendMenuW(menu, MF_STRING, IDCT_SELALL,  Lc(STR_CTX_SELALL));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDCT_SETTINGS, L(STR_CTX_SETTINGS));
-    AppendMenuW(menu, MF_STRING, IDCT_ALIASES,  L(STR_CTX_ALIASES));
-    AppendMenuW(menu, MF_STRING, IDCT_PLUGINS,  L(STR_CTX_PLUGINS));
-    AppendMenuW(menu, MF_STRING, IDCT_THEME,    L(STR_CTX_THEME));
-    AppendMenuW(menu, MF_STRING, IDCT_LANG,     L(STR_CTX_LANG));
+    AppendMenuW(menu, MF_STRING, IDCT_SETTINGS, Lc(STR_CTX_SETTINGS));
+    AppendMenuW(menu, MF_STRING, IDCT_ALIASES,  Lc(STR_CTX_ALIASES));
+    AppendMenuW(menu, MF_STRING, IDCT_PLUGINS,  Lc(STR_CTX_PLUGINS));
+    AppendMenuW(menu, MF_STRING, IDCT_THEME,    Lc(STR_CTX_THEME));
+    AppendMenuW(menu, MF_STRING, IDCT_LANG,     Lc(STR_CTX_LANG));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDCT_RELOAD,   L(STR_CTX_RELOAD));
-    AppendMenuW(menu, MF_STRING, IDCT_INIDIR,   L(STR_CTX_INIDIR));
-    AppendMenuW(menu, MF_STRING, IDCT_ABOUT,    L(STR_CTX_ABOUT));
-    AppendMenuW(menu, MF_STRING, IDCT_HELP,     L(STR_CTX_HELP));
+    AppendMenuW(menu, MF_STRING, IDCT_RELOAD,   Lc(STR_CTX_RELOAD));
+    AppendMenuW(menu, MF_STRING, IDCT_INIDIR,   Lc(STR_CTX_INIDIR));
+    AppendMenuW(menu, MF_STRING, IDCT_ABOUT,    Lc(STR_CTX_ABOUT));
+    AppendMenuW(menu, MF_STRING, IDCT_HELP,     Lc(STR_CTX_HELP));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDCT_HIDE,     L(STR_CTX_HIDE));
-    AppendMenuW(menu, MF_STRING, IDCT_EXIT,     L(STR_CTX_EXIT));
+    AppendMenuW(menu, MF_STRING, IDCT_HIDE,     Lc(STR_CTX_HIDE));
+    AppendMenuW(menu, MF_STRING, IDCT_EXIT,     Lc(STR_CTX_EXIT));
     // enable/disable the edit block against the current state
     DWORD start = 0, end = 0;
     SendMessageW(g_edit, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
@@ -7927,6 +7942,7 @@ static void LiveApply(HWND mainWnd) {
         }
         LogInfo(L"language: " + std::wstring(kLangs[g_langIdx].code) +
                 (isRtl ? L" (rtl)" : L""));
+        ApplyConsoleLang();   // v0.46: ReloadHotkey->LoadSettings already re-read [Language]
     }
     // honour [PluginState] immediately: unload the ones just disabled
     for (auto& p : g_plugins)
@@ -8047,7 +8063,7 @@ static LRESULT CALLBACK EditProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
             SetTextColor(dc, MixColor(g_effBg, g_effFg, 45));
             RECT tr = { rc.left + 3, (rc.top + rc.bottom - (int)tm.tmHeight) / 2,
                         rc.right - 2, rc.bottom };
-            DrawTextW(dc, L(STR_CUE), -1, &tr, DT_LEFT | DT_NOPREFIX | DT_SINGLELINE);
+            DrawTextW(dc, Lc(STR_CUE), -1, &tr, DT_LEFT | DT_NOPREFIX | DT_SINGLELINE);
             if (old) SelectObject(dc, old);
         } else if (dc && g_set.ghost && GhostVisibleNow()) {
             // v0.33 (ROADMAP-50 #11): ghost text - the dim tail of the unique
@@ -9029,6 +9045,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
     LoadSettings();
     SetLanguage(LangFromCode(g_set.langCode));   // L(STR_*) from here on
+    ApplyConsoleLang();                           // v0.46: [Language] Console= page slot
     SetProcessDefaultLayout(LangRtl() ? LAYOUT_RTL : 0);   // Arabic mirror (LTR = 0)
     LoadAliases();
     LoadWebSearch();
