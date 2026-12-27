@@ -5437,47 +5437,45 @@ static CascadeFaceInfo              g_ddPrimary;    // primary dd face ranges
 static std::vector<CascadeFaceInfo> g_pvCascade;    // Font studio preview pool
 static CascadeFaceInfo              g_pvPrimary;    // preview primary face ranges
 
-// MinGW-w64's wingdi.h still carries the pre-Vista WCRANGE shape and the old
-// DWORD-returning GetFontUnicodeRanges prototype; the real gdi32 export is the
-// Vista+ one (LocalAlloc'd pointer, UNISCRANGE ranges). Resolve it by name so
-// one code path serves MSVC (CI, /utf-8) and MinGW (local cross-builds) alike.
+// wingdi.h (MSVC and MinGW-w64 alike) still carries the pre-Vista WCRANGE
+// shape (4-byte ranges); the real gdi32 fill uses Vista+ UNISCRANGE (8-byte)
+// ranges. Resolve GetFontUnicodeRanges by name so one code path serves MSVC
+// (CI, /utf-8) and MinGW (local cross-builds) with our own struct shapes.
+// CONTRACT (proven on CI, v0.47.0 debug cycle 2): the export returns the
+// SIZE IN BYTES needed, not a pointer - call 1 with buf=NULL queries the
+// size (744 for Courier New), call 2 fills a caller-allocated buffer. The
+// first v0.47.0 build dereferenced that size as a pointer and died at
+// 0x2E8 on the first drop-down open with Cascade= set.
 typedef struct { DWORD dwStart; DWORD dwLen; } TbUNISCRANGE;
 typedef struct { DWORD cbThis; DWORD flAccel; DWORD cGlyphsSupported;
                  DWORD cRanges; TbUNISCRANGE ranges[1]; } TbGLYPHSET;
-static void* CascadeFontRanges(HDC dc, void* buf) {
-    typedef void* (WINAPI* Fn)(HDC, void*);
+static DWORD CascadeFontRanges(HDC dc, void* buf) {
+    typedef DWORD (WINAPI* Fn)(HDC, void*);
     static Fn fn = nullptr;
     static bool tried = false;
     if (!tried) {
         tried = true;
         HMODULE g = GetModuleHandleW(L"gdi32.dll");   // gdi32 is up before any paint
         if (g) fn = (Fn)(void*)GetProcAddress(g, "GetFontUnicodeRanges");
-        // TEMP v0.47 debug: prove the shim resolved (removed once root-caused)
-        static int dbgN = 0;
-        if (dbgN++ < 3)
-            LogInfo(L"[Font] cascade: shim gdi32=" + std::to_wstring((uintptr_t)g) +
-                    L" fn=" + std::to_wstring((uintptr_t)fn));
     }
-    return fn ? fn(dc, buf) : nullptr;
+    return fn ? fn(dc, buf) : 0;
 }
 
 // Load the font's Unicode ranges into cf (caller must have cf.f selected in dc).
 static bool CascadeLoadRanges(CascadeFaceInfo& cf, HDC dc) {
-    // TEMP v0.47 debug: capped trace around the shim call (root-cause cycle)
-    static int dbgN = 0;
-    bool dbg = dbgN++ < 6;
-    if (dbg) LogInfo(L"[Font] cascade: ranges call begin face='" + cf.name + L"'");
-    TbGLYPHSET* gs = (TbGLYPHSET*)CascadeFontRanges(dc, nullptr);
-    if (dbg) LogInfo(L"[Font] cascade: ranges call returned gs=" +
-                     std::to_wstring((uintptr_t)gs));
+    DWORD cb = CascadeFontRanges(dc, nullptr);          // size query
+    if (!cb || cb < (DWORD)sizeof(TbGLYPHSET)) return false;
+    TbGLYPHSET* gs = (TbGLYPHSET*)LocalAlloc(LMEM_FIXED, cb);
     if (!gs) return false;
+    if (CascadeFontRanges(dc, gs) == 0) { LocalFree(gs); return false; }
+    // Defensive: the fill must fit the buffer we allocated.
+    DWORD maxRanges = (cb - (DWORD)sizeof(TbGLYPHSET)) / (DWORD)sizeof(TbUNISCRANGE);
+    if (gs->cRanges > maxRanges) { LocalFree(gs); return false; }
     cf.ranges.clear();
     for (DWORD i = 0; i < gs->cRanges; ++i) {
         const TbUNISCRANGE& r = gs->ranges[i];
         if (r.dwLen) cf.ranges.push_back(std::make_pair((DWORD)r.dwStart, (DWORD)r.dwLen));
     }
-    if (dbg) LogInfo(L"[Font] cascade: ranges loaded n=" +
-                     std::to_wstring(cf.ranges.size()));
     LocalFree(gs);
     cf.ok = !cf.ranges.empty();
     return cf.ok;
@@ -5498,16 +5496,10 @@ static bool CascadeCovers(const CascadeFaceInfo& cf, DWORD cp) {
 // (CreateFontW failed or ranges unavailable) - caller drops the font.
 static bool CascadeMakeFace(CascadeFaceInfo& cf, const std::wstring& face,
                             int negHeight, bool bold) {
-    // TEMP v0.47 debug: capped trace (root-cause cycle)
-    static int dbgN = 0;
-    bool dbg = dbgN++ < 6;
-    if (dbg) LogInfo(L"[Font] cascade: makeface begin '" + face + L"'");
     cf.name = face;
     cf.f = CreateFontW(negHeight, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
         0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
         ANTIALIASED_QUALITY, FIXED_PITCH | FF_MODERN, face.c_str());
-    if (dbg) LogInfo(L"[Font] cascade: makeface CreateFontW=" +
-                     std::to_wstring((uintptr_t)cf.f));
     if (!cf.f) return false;
     HDC dc = GetDC(nullptr);
     HFONT old = (HFONT)SelectObject(dc, cf.f);
@@ -5517,8 +5509,6 @@ static bool CascadeMakeFace(CascadeFaceInfo& cf, const std::wstring& face,
     bool ok = CascadeLoadRanges(cf, dc);
     SelectObject(dc, old);
     ReleaseDC(nullptr, dc);
-    if (dbg) LogInfo(L"[Font] cascade: makeface done ok=" +
-                     std::wstring(ok ? L"1" : L"0"));
     return ok;
 }
 static void CascadeFreeFace(CascadeFaceInfo& cf) {
@@ -5564,34 +5554,16 @@ static void DdEnsureFont() {
     CascadeFreePool(g_ddCascade);
     g_ddPrimary.name = ConsoleFontSuggestion(g_set.fontName.c_str());
     if (!g_set.fontCascade.empty()) {
-        // TEMP v0.47 debug (root-cause the CI crash): once-per-process pool
-        // build trace - removed once the crash is found.
-        static bool dbgDone = false;
-        bool dbgFirst = !dbgDone;
-        dbgDone = true;
-        if (dbgFirst)
-            LogInfo(L"[Font] cascade: dd pool build " +
-                    std::to_wstring(g_set.fontCascade.size()) + L" face(s)");
         CascadeLoadRanges(g_ddPrimary, dc);
         for (const auto& face : g_set.fontCascade) {
             CascadeFaceInfo cf;
             if (CascadeMakeFace(cf, face, negH, g_set.fontBold)) {
                 if (cf.tmH > rowH) rowH = cf.tmH;
-                if (dbgFirst)
-                    LogInfo(L"[Font] cascade: face '" + face + L"' ok ranges=" +
-                            std::to_wstring(cf.ranges.size()) + L" tmH=" +
-                            std::to_wstring(cf.tmH));
                 g_ddCascade.push_back(cf);
             } else if (cf.f) {
                 DeleteObject(cf.f);          // unusable face: never picked
-                if (dbgFirst)
-                    LogInfo(L"[Font] cascade: face '" + face + L"' CreateFont failed");
             }
         }
-        if (dbgFirst)
-            LogInfo(L"[Font] cascade: dd pool ready, pool=" +
-                    std::to_wstring(g_ddCascade.size()) + L" rowh=" +
-                    std::to_wstring(rowH));
     } else {
         g_ddPrimary.ranges.clear();
         g_ddPrimary.ok = false;
