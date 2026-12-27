@@ -239,20 +239,22 @@ function Get-MainText {
 
 function New-Box-With-Ini {
     # scratch box + tbtest + a full INI: console visible, no tray noise, and a
-    # per-call [UI]/[Language] language pair (the whole point of the wave)
+    # per-call [UI]/[Language] language pair (the whole point of the wave).
+    # Pure CRLF on purpose: GetPrivateProfileStringW does not split lines on a
+    # bare \n, so a here-string (LF) body swallows the [Language] header into
+    # the previous value and the section silently stops existing (the v0.45
+    # suite writers are all CRLF strings for the same reason).
     param([string]$From, [string]$UiLang, [string]$ConsoleLang)
     $b = New-ScratchBox $From
     Copy-Item -LiteralPath $TbTest -Destination $b
-    $iniSeed = @"
-[UI]
-Language=$UiLang
-[Show]
-Width=960
-Height=150
-ShowConsoleOnStart=1
-TrayIcon=0
-BalloonTips=0
-"@
+    $iniSeed = ("[UI]" + "`r`n" +
+        "Language=$UiLang" + "`r`n" +
+        "[Show]" + "`r`n" +
+        "Width=960" + "`r`n" +
+        "Height=150" + "`r`n" +
+        "ShowConsoleOnStart=1" + "`r`n" +
+        "TrayIcon=0" + "`r`n" +
+        "BalloonTips=0" + "`r`n")
     if ($ConsoleLang) { $iniSeed += "[Language]`r`nConsole=$ConsoleLang`r`n" }
     [System.IO.File]::WriteAllText((Join-Path $b 'TypeBox.ini'), $iniSeed,
                                    (New-Object System.Text.UTF8Encoding($false)))
@@ -378,7 +380,7 @@ try {
     foreach ($ln in $raw3) {
         $clean3 += ($ln -replace '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[[A-Z]+\] ', '')
     }
-    $pdLine = First-Line -Lines $clean3 -Regex '^/plugdebug: plugdebug: 24 \|'
+    $pdLine = First-Line -Lines $clean3 -Regex '^/plugdebug: 24 \|'
 
     Stop-Box $proc2
     $proc2 = $null
