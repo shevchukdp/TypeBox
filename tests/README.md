@@ -44,6 +44,17 @@ tests/
   gate/gate-v0460.ps1      release-bytes gate: version pin + roster 24 (no new dll,
                           five sidecar manifests) + carried laws + unknown-code
                           log-once probe on the downloaded bytes + the wave suite
+  suites/test-v0470.ps1    v0.47.0 "font-cascade" wave suite - 25 asserts in 4 phases
+                          (installed-faces roster log + CJK alias row + row geometry;
+                          off-phase exact-old-behavior with no cascade log;
+                          missing-face named-once + no crash; /reread picks up an
+                          edited roster); CJK literals from UTF-16 units, box INI
+                          written UTF-16LE+BOM so GetPrivateProfile* reads it
+  gate/gate-v0470.ps1      release-bytes gate: version pin + roster 24 (no new dll,
+                          five sidecar manifests) + carried laws + cascade roster
+                          and missing-face probes on the downloaded bytes + the
+                          wave suite (probe boxes run after the main box stops -
+                          v0.46 L12 GLOBAL single-instance mutex lesson)
   suites/test-aliases-browse.ps1
                           Settings > Aliases Browse button - RU/EN labels, headless
                           TYPEBOX_BROWSE_PATH injection into Action, INI writeback,
@@ -59,6 +70,11 @@ tests/
                           (RU /help answer under Console=ru) + read-back answer
                           + log evidence (unknown-code log-once, EN /help
                           suppression line, plugdebug roster line)
+  ../tests/shot-font-cascade.ps1
+                          v0.47 composite: headless drop-down PrintWindow capture
+                          (CJK alias row across [Font] Cascade= faces) + ddrows
+                          readback + log evidence (cascade roster line, ddrow
+                          line with rowh, plugdebug roster line)
   ../tools/ci-wave.ps1     CI wave gate invoked from CMake wave_qa target (suite x2,
                           regression, shot; commits PNG on main pushes)
   regress/regress.ps1     v0.17.0...v0.38.0 carried-contract regression on the

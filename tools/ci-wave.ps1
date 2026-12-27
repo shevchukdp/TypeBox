@@ -23,6 +23,7 @@ function Get-WaveConfig {
         'v0440' { return @{ Word = 'port'; Cmd = 'port'; Headline = 'port wave - TCP/UDP owning PID lookup plus guarded kill'; Out = 'docs/screenshots/port.png' } }
         'v0450' { return @{ Word = 'aliases-browse'; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
         'v0460' { return @{ Word = 'lang-console'; Cmd = ''; Headline = 'lang-console wave - [Language] Console=ru runs the console page in RU while Settings stay EN'; Out = 'docs/screenshots/lang-console.png'; Shot = 'lang-console' } }
+        'v0470' { return @{ Word = 'font-cascade'; Cmd = ''; Headline = 'font-cascade wave - [Font] Cascade= renders CJK drop-down rows across fallback faces'; Out = 'docs/screenshots/font-cascade.png'; Shot = 'font-cascade' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -101,6 +102,11 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # v0.46 adds no command word either: the composite is a headless console
     # capture (RU /help answer under [Language] Console=ru) + log evidence.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-lang-console.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'font-cascade') {
+    # v0.47 adds no command word either: the composite is a headless
+    # drop-down capture (the CJK alias row across [Font] Cascade= faces)
+    # + log evidence.
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-font-cascade.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
 }

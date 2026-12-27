@@ -418,6 +418,34 @@ COLORREF integers (`0x00BBGGRR` as decimal); `-1` = system default:
 `ApplyEnglish=1` — switch the keyboard layout to US-English while the console opens
 (TypeAndRun parity, avoids typing commands in the wrong layout).
 
+**`Cascade=<faces>`** (TypeBox 0.47.0) — fallback faces for glyphs the main font
+lacks (RI3 #217). `;`- or `,`-separated face names, trimmed, deduped
+(case-insensitive), max 8:
+
+```ini
+[Font]
+Cascade=Segoe UI Symbol;Microsoft YaHei UI;Nirmala UI
+```
+
+- Applied **per codepoint** on the painted surfaces: drop-down suggestion rows and
+  the Font studio preview line (`Привет 世界 🙂 AaBb0123`). For every glyph the
+  primary face cannot cover, the FIRST cascade face whose Unicode ranges cover it
+  draws that glyph; a glyph no face covers falls back to the primary face.
+- **Empty or absent = off** — the exact pre-0.47 code path runs (no range probing,
+  no per-glyph font switching, same row metrics).
+- **Missing faces are safe** — a face that is not installed is named once per load
+  in the log (`[Font] cascade: face 'X' not installed - GDI will substitute`) and
+  is never picked for a glyph; a face whose Unicode ranges cannot be loaded is
+  dropped at pool build, so a typo can never blank a row or crash the host.
+- Rows ride the **tallest face's** metrics, so a CJK glyph in a row never clips.
+- Coverage is probed app-local with `GetFontUnicodeRanges` when the font pool is
+  built (one-shot cost per face, milliseconds) — **no registry writes, no network**.
+- The console **edit itself stays a standard control** and rides Windows GDI font
+  linking (the system's own fallback); per-glyph cascade inside the edit would
+  require owner-drawing the whole console input and is deliberately not done.
+- Picked up at boot, by `/reread` and by Settings apply. A non-empty roster logs
+  one line per load (`[Font] Cascade=N face(s): ...`); off logs nothing.
+
 ### `[History]` / `[Undo]`
 `[History] Max=200` plus per-type save toggles (TypeAndRun parity):
 `Internal`, `Alias`, `WWW`, `EMail`, `Path`, `Plugins`, `Unknown` (`0`/`1`).

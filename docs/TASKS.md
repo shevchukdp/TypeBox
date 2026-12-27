@@ -201,8 +201,32 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       (2407928 B sha256 260e5284..., 56 entries, 24 DLLs), archive
       /home/shdp/content/TypeBox-releases/v0.46.0/, playbook journal row,
       RU report.
-- [ ] Original v0.40 "everyone" items (UIA provider, font cascade) move to a
-      later wave after the plugin ladder (per-page language is v0.46.0).
+- [ ] **v0.47.0 `font-cascade`** - everyone wave step 2 (RI3 #217): `[Font]
+      Cascade=<faces>` per-codepoint fallback faces on the painted surfaces.
+      `SplitCascade()` (`;`/`,`-split, trim, CI-dedupe, cap 8) + `LoadSettings`
+      parse/log (roster line + per missing face `not installed - GDI will
+      substitute`, forward-declared `FontFamilies()`); `CascadeFaceInfo` pool
+      (name + HFONT + sorted UCS-4 ranges from `GetFontUnicodeRanges` + tmHeight)
+      - dd pool rebuilt in `DdEnsureFont`, freed at dd `WM_DESTROY`; preview pool
+      rebuilt in `UpdateFontPreview`; private ABI shim resolves the Vista+
+      `GetFontUnicodeRanges` export by name (MinGW headers carry the pre-Vista
+      `WCRANGE` shape); `PaintDropDown` switches font per codepoint run only when
+      the pool is non-empty (empty = exact old loop), row height = max(primary,
+      cascade) tmHeight; Font studio preview becomes `SS_OWNERDRAW` sample
+      `Привет 世界 🙂 AaBb0123` (WM_DRAWITEM branch in SettingsProc); console
+      edit stays a standard control (GDI font linking) - documented honestly in
+      CONFIG.md; TypeBox.ini commented example; VERSION 0.46.0 -> 0.47.0.
+      Cross-compile clean (x86_64-w64-mingw32-g++, full link with -lwinmm).
+      Release cycle in flight 2026-12-27: CI wave (test-v0470 25/25 x2,
+      regression 10/10, composite font-cascade.png vision-read), tag v0.47.0
+      via API, release (image-led RU body), downloaded-bytes gate (gate-v0470 +
+      wave suite, audit-words OK), zip with 5 sidecars, archive
+      /home/shdp/content/TypeBox-releases/v0.47.0/, playbook journal row,
+      RU report - final IDs land in the docs commit at cycle end.
+      Remaining from the v0.40 "everyone" list: UIA provider
+      prototype (ROADMAP #76/RI2 #184, L).
+- [ ] Original v0.40 "everyone" items (UIA provider) move to a later wave after
+      the plugin ladder (per-page language is v0.46.0, font cascade v0.47.0).
 - [ ] Same cycle every wave: suite, regression, docs, composite shot (vision-read),
       release, gate on downloaded bytes, archive, playbook journal row, RU report.
 

@@ -3,6 +3,19 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.47.0] - 2026-12-27
+
+### Font fallback cascade - CJK, Cyrillic and emoji rows no longer tofu when the console font lacks the glyphs
+
+![font-cascade](docs/screenshots/font-cascade.png)
+
+- **`[Font] Cascade=<faces>`** - a new optional INI key lists fallback font faces (`;`- or `,`-separated, e.g. `Cascade=Segoe UI Symbol;Microsoft YaHei UI;Nirmala UI`, max 8). When the main console font has no glyph for a character, TypeBox now picks the FIRST cascade face that covers the codepoint and draws that glyph with it - on the drop-down suggestion rows and on the Font studio preview line. CJK alias names, emoji and mixed-script rows render instead of tofu boxes.
+- **Off by default, exact old behavior** - no key or an empty value means cascade OFF: the old code path runs with zero new work (no range probing, no per-glyph font switching, same row metrics as before).
+- **Honest about missing faces** - a face that is not installed is named once per load in the log (`[Font] cascade: face 'X' not installed - GDI will substitute`) and is never picked for a glyph, so a typo can never blank a row; the host never crashes on a broken cascade (faces whose Unicode ranges cannot be loaded are dropped at pool build).
+- **No registry writes, no network** - face coverage is probed app-local via `GetFontUnicodeRanges` at pool build (one-shot cost per face, milliseconds); the console edit itself stays a standard control and rides Windows GDI font linking, as documented in CONFIG.md.
+- **Implementation** - `SplitCascade()` parse + dedupe (case-insensitive) + cap 8; `CascadeFaceInfo` pool (name + HFONT + sorted UCS-4 ranges + metrics) rebuilt wherever the drop-down font is rebuilt (`DdEnsureFont`) and freed wherever it dies (`WM_DESTROY`), same lifecycle as the primary font; `PaintDropDown` switches font per codepoint run only when the pool is non-empty; row height rides the tallest face so CJK never clips; Font studio preview becomes an owner-drawn sample line `Привет 世界 🙂 AaBb0123` painted across the draft face + the committed cascade pool; a private ABI shim resolves the Vista+ `GetFontUnicodeRanges` export by name (MinGW-w64 headers still carry the pre-Vista `WCRANGE` shape).
+- **Tests** - wave suite `tests/suites/test-v0470.ps1` (25 asserts in 4 phases: installed-faces roster log + CJK alias row + row geometry; off-phase exact-old-behavior with no cascade log; missing-face named-once + no crash; `/reread` picks up an edited roster) run twice per release law; `tests/gate/gate-v0470.ps1` gates the downloaded release bytes including the roster and missing-face probes; CI wave QA runs the suite on every push. No new command word - the 24-plugin roster and the word law stay unchanged.
+
 ## [0.46.0] - 2026-12-27
 
 ### Console page language - make `/help` answer in Russian while the settings stay in English

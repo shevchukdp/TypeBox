@@ -115,6 +115,12 @@ struct Settings {
     std::wstring fontName = L"Courier New";
     int  fontSize = 18;
     bool fontBold = true;
+    // [Font] Cascade (v0.47, RI3 #217): ';'-separated fallback faces for glyphs
+    // the main font lacks - applied per-codepoint on the PAINTED surfaces
+    // (drop-down rows, Font studio preview). Empty = off (exact old behavior);
+    // the console edit stays a standard control and rides Windows GDI font
+    // linking (no registry writes, offline-first).
+    std::vector<std::wstring> fontCascade;
     bool applyEnglish = false;   // force US-English layout when the console opens
     // [Show] Priority of the TypeBox process: idle|normal|high|realtime
     std::wstring priority = L"normal";
@@ -901,6 +907,29 @@ static void LoadEnvironment() {
     });
 }
 
+static const std::vector<std::wstring>& FontFamilies();   // defined with the Font studio
+
+// v0.47 (RI3 #217): ';'- or ','-separated fallback faces; trim, drop empties,
+// dedupe (case-insensitive), cap 8. Empty result = cascade off.
+static std::vector<std::wstring> SplitCascade(const std::wstring& raw) {
+    std::vector<std::wstring> out;
+    std::wstring cur;
+    auto flush = [&]() {
+        std::wstring t = Trim(cur);
+        cur.clear();
+        if (t.empty()) return;
+        for (const auto& o : out)
+            if (_wcsicmp(o.c_str(), t.c_str()) == 0) return;
+        if (out.size() < 8) out.push_back(t);
+    };
+    for (wchar_t c : raw) {
+        if (c == L';' || c == L',') flush();
+        else cur += c;
+    }
+    flush();
+    return out;
+}
+
 static void LoadSettings() {
     g_set.width             = ReadIniInt(L"Show", L"Width", 720);
     g_set.height            = ReadIniInt(L"Show", L"Height", 56);
@@ -947,6 +976,28 @@ static void LoadSettings() {
     g_set.fontName = ReadIniStr(L"Font", L"Name", L"Courier New");
     g_set.fontSize = ReadIniInt(L"Font", L"Size", 18);
     g_set.fontBold = ReadIniInt(L"Font", L"Bold", 1);
+    g_set.fontCascade = SplitCascade(ReadIniStr(L"Font", L"Cascade", L""));  // v0.47 (RI3 #217)
+    if (!g_set.fontCascade.empty()) {
+        // log the parsed roster once per load; off (empty) logs NOTHING - the
+        // exact old startup. A face that is not installed is named too (GDI
+        // substitutes it; the face is simply never picked for a missing glyph).
+        std::wstring roster;
+        for (size_t i = 0; i < g_set.fontCascade.size(); ++i) {
+            if (i) roster += L"; ";
+            roster += g_set.fontCascade[i];
+        }
+        LogInfo(L"[Font] Cascade=" + std::to_wstring(g_set.fontCascade.size()) +
+                L" face(s): " + roster);
+        const std::vector<std::wstring>& fams = FontFamilies();
+        for (const auto& face : g_set.fontCascade) {
+            bool found = false;
+            for (const auto& f : fams)
+                if (_wcsicmp(f.c_str(), face.c_str()) == 0) { found = true; break; }
+            if (!found)
+                LogInfo(L"[Font] cascade: face '" + face +
+                        L"' not installed - GDI will substitute");
+        }
+    }
     g_set.applyEnglish = ReadIniBool(L"Font", L"ApplyEnglish", false);
     g_set.priority = Lower(Trim(ReadIniStr(L"Show", L"Priority", L"normal")));
     g_set.langCode = Trim(ReadIniStr(L"UI", L"Language", L"auto"));
@@ -5367,12 +5418,117 @@ static void DdClose() {
     }
 }
 
+// ---------------- v0.47 (RI3 #217): [Font] Cascade= fallback faces ----------
+// One face = an HFONT at shared metrics + its cached Unicode ranges (UCS-4
+// [start,len) pairs from GetFontUnicodeRanges). Covers() is a binary search;
+// a face whose ranges could not be loaded is never picked (drawing falls back
+// to the primary font, so a broken face can never blank a row). The pools are
+// rebuilt wherever the primary dd font is rebuilt and freed wherever it dies -
+// same lifecycle as the primary font, so no HFONT outlives its painter.
+struct CascadeFaceInfo {
+    std::wstring name;
+    HFONT f = nullptr;
+    std::vector<std::pair<DWORD, DWORD>> ranges;   // sorted [start, start+len)
+    int   tmH = 0;                                  // tmHeight at build metrics
+    bool  ok = false;                               // ranges loaded
+};
+static std::vector<CascadeFaceInfo> g_ddCascade;    // drop-down painter pool
+static CascadeFaceInfo              g_ddPrimary;    // primary dd face ranges
+static std::vector<CascadeFaceInfo> g_pvCascade;    // Font studio preview pool
+static CascadeFaceInfo              g_pvPrimary;    // preview primary face ranges
+
+// MinGW-w64's wingdi.h still carries the pre-Vista WCRANGE shape and the old
+// DWORD-returning GetFontUnicodeRanges prototype; the real gdi32 export is the
+// Vista+ one (LocalAlloc'd pointer, UNISCRANGE ranges). Resolve it by name so
+// one code path serves MSVC (CI, /utf-8) and MinGW (local cross-builds) alike.
+typedef struct { DWORD dwStart; DWORD dwLen; } TbUNISCRANGE;
+typedef struct { DWORD cbThis; DWORD flAccel; DWORD cGlyphsSupported;
+                 DWORD cRanges; TbUNISCRANGE ranges[1]; } TbGLYPHSET;
+static void* CascadeFontRanges(HDC dc, void* buf) {
+    typedef void* (WINAPI* Fn)(HDC, void*);
+    static Fn fn = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        HMODULE g = GetModuleHandleW(L"gdi32.dll");   // gdi32 is up before any paint
+        if (g) fn = (Fn)(void*)GetProcAddress(g, "GetFontUnicodeRanges");
+    }
+    return fn ? fn(dc, buf) : nullptr;
+}
+
+// Load the font's Unicode ranges into cf (caller must have cf.f selected in dc).
+static bool CascadeLoadRanges(CascadeFaceInfo& cf, HDC dc) {
+    TbGLYPHSET* gs = (TbGLYPHSET*)CascadeFontRanges(dc, nullptr);
+    if (!gs) return false;
+    cf.ranges.clear();
+    for (DWORD i = 0; i < gs->cRanges; ++i) {
+        const TbUNISCRANGE& r = gs->ranges[i];
+        if (r.dwLen) cf.ranges.push_back(std::make_pair((DWORD)r.dwStart, (DWORD)r.dwLen));
+    }
+    LocalFree(gs);
+    cf.ok = !cf.ranges.empty();
+    return cf.ok;
+}
+static bool CascadeCovers(const CascadeFaceInfo& cf, DWORD cp) {
+    size_t lo = 0, hi = cf.ranges.size();
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        const std::pair<DWORD, DWORD>& r = cf.ranges[mid];
+        if (cp < r.first) hi = mid;
+        else if (cp >= r.first + r.second) lo = mid + 1;
+        else return true;
+    }
+    return false;
+}
+// Build one cascade face at the given negative CreateFont height; loads ranges
+// + metrics in the same DC pass. Returns false when the face cannot be used
+// (CreateFontW failed or ranges unavailable) - caller drops the font.
+static bool CascadeMakeFace(CascadeFaceInfo& cf, const std::wstring& face,
+                            int negHeight, bool bold) {
+    cf.name = face;
+    cf.f = CreateFontW(negHeight, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
+        0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+        ANTIALIASED_QUALITY, FIXED_PITCH | FF_MODERN, face.c_str());
+    if (!cf.f) return false;
+    HDC dc = GetDC(nullptr);
+    HFONT old = (HFONT)SelectObject(dc, cf.f);
+    TEXTMETRICW tm = {};
+    GetTextMetricsW(dc, &tm);
+    cf.tmH = (int)tm.tmHeight;
+    bool ok = CascadeLoadRanges(cf, dc);
+    SelectObject(dc, old);
+    ReleaseDC(nullptr, dc);
+    return ok;
+}
+static void CascadeFreeFace(CascadeFaceInfo& cf) {
+    if (cf.f) { DeleteObject(cf.f); cf.f = nullptr; }
+    cf.ranges.clear();
+    cf.tmH = 0;
+    cf.ok = false;
+}
+static void CascadeFreePool(std::vector<CascadeFaceInfo>& pool) {
+    for (auto& cf : pool) CascadeFreeFace(cf);
+    pool.clear();
+}
+// Decode the UTF-16 run at s[i]: returns the codepoint, run length 1 or 2
+// (a surrogate pair counts as ONE glyph run).
+static DWORD CascadeCpAt(const std::wstring& s, size_t i, size_t& len) {
+    len = 1;
+    wchar_t c = s[i];
+    if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.size() &&
+        s[i + 1] >= 0xDC00 && s[i + 1] <= 0xDFFF) {
+        len = 2;
+        return 0x10000u + ((DWORD)(c - 0xD800) << 10) + (DWORD)(s[i + 1] - 0xDC00);
+    }
+    return (DWORD)c;
+}
+
 static void DdEnsureFont() {
     if (g_ddFont) return;
     // v0.29: the dd font follows g_ddDpi (row height is derived from its
     // metrics below, so the whole list scales with it)
-    g_ddFont = CreateFontW(-MulDiv(MulDiv(g_set.fontSize, 96, 72) + 1, g_ddDpi, 96),
-        0, 0, 0,
+    int negH = -MulDiv(MulDiv(g_set.fontSize, 96, 72) + 1, g_ddDpi, 96);
+    g_ddFont = CreateFontW(negH, 0, 0, 0,
         g_set.fontBold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
         FIXED_PITCH | FF_MODERN, ConsoleFontSuggestion(g_set.fontName.c_str()));
@@ -5380,8 +5536,30 @@ static void DdEnsureFont() {
     HFONT old = (HFONT)SelectObject(dc, g_ddFont);
     TEXTMETRICW tm = {};
     GetTextMetricsW(dc, &tm);
-    SelectObject(dc, old); ReleaseDC(nullptr, dc);
-    g_ddRowH = (int)tm.tmHeight + Sc(g_ddDpi, 8);   // v0.29: row padding rides the dpi too
+    int rowH = (int)tm.tmHeight;
+    // v0.47 (RI3 #217): [Font] Cascade= - primary ranges + fallback pool at the
+    // same metrics; the row rides the TALLEST face so a CJK glyph never clips.
+    // Empty cascade = zero new work: the exact v0.29 metrics path.
+    CascadeFreePool(g_ddCascade);
+    g_ddPrimary.name = ConsoleFontSuggestion(g_set.fontName.c_str());
+    if (!g_set.fontCascade.empty()) {
+        CascadeLoadRanges(g_ddPrimary, dc);
+        for (const auto& face : g_set.fontCascade) {
+            CascadeFaceInfo cf;
+            if (CascadeMakeFace(cf, face, negH, g_set.fontBold)) {
+                if (cf.tmH > rowH) rowH = cf.tmH;
+                g_ddCascade.push_back(cf);
+            } else if (cf.f) {
+                DeleteObject(cf.f);          // unusable face: never picked
+            }
+        }
+    } else {
+        g_ddPrimary.ranges.clear();
+        g_ddPrimary.ok = false;
+    }
+    SelectObject(dc, old);
+    ReleaseDC(nullptr, dc);
+    g_ddRowH = rowH + Sc(g_ddDpi, 8);   // v0.29: row padding rides the dpi too
 }
 
 static void PaintDropDown(HDC dc) {
@@ -5419,14 +5597,29 @@ static void PaintDropDown(HDC dc) {
         const std::vector<size_t>& mk =
             (di < (int)g_ddMarks.size()) ? g_ddMarks[di] : kNoMarks;
         size_t h = 0;                                             // marks are ascending
-        for (size_t ci = 0; ci < it.size(); ++ci) {
+        HFONT cur = g_ddFont;          // v0.47: cascade may switch per run
+        for (size_t ci = 0; ci < it.size(); ) {
+            size_t clen = 1;
+            if (!g_ddCascade.empty()) {
+                // v0.47 (RI3 #217): one glyph run at a time - primary face when
+                // it covers the codepoint, else the first cascade face that
+                // does; an empty pool never enters this branch (old behavior)
+                DWORD cp = CascadeCpAt(it, ci, clen);
+                HFONT pick = g_ddFont;
+                if (!CascadeCovers(g_ddPrimary, cp)) {
+                    for (const auto& cf : g_ddCascade)
+                        if (cf.ok && CascadeCovers(cf, cp)) { pick = cf.f; break; }
+                }
+                if (pick != cur) { SelectObject(dc, pick); cur = pick; }
+            }
             bool on = h < mk.size() && mk[h] == ci;
             if (on) ++h;
             SetTextColor(dc, on ? hot : dim);
-            TextOutW(dc, px, py, it.c_str() + ci, 1);
+            TextOutW(dc, px, py, it.c_str() + ci, (int)clen);
             SIZE s = { 0, 0 };
-            GetTextExtentPoint32W(dc, it.c_str() + ci, 1, &s);
+            GetTextExtentPoint32W(dc, it.c_str() + ci, (int)clen, &s);
             px += s.cx;
+            ci += clen;
         }
         if (di < (int)g_ddLayout.size() && g_ddLayout[di]) {   // v0.32: matched
             SetTextColor(dc, MixColor(g_effBg, g_accent, 88)); // via the layout
@@ -5692,6 +5885,9 @@ static LRESULT CALLBACK DropDownProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_DESTROY:
         if (g_ddFont) { DeleteObject(g_ddFont); g_ddFont = nullptr; }
+        CascadeFreePool(g_ddCascade);          // v0.47: pool dies with the list
+        g_ddPrimary.ranges.clear();
+        g_ddPrimary.ok = false;
         g_ddWnd = nullptr;
         return 0;
     }
@@ -6281,13 +6477,33 @@ static const std::vector<std::wstring>& FontFamilies() {
 // follow g_draft instantly while the user tries schemes/fonts out.
 static void UpdateFontPreview() {
     if (!g_fontPreview) return;
-    static HFONT prev = nullptr;
-    if (prev) { DeleteObject(prev); prev = nullptr; }
-    prev = CreateFontW(-MulDiv(MulDiv(g_draft.fontSize, 96, 72), g_setDpi, 96), 0, 0, 0,
+    int negH = -MulDiv(MulDiv(g_draft.fontSize, 96, 72), g_setDpi, 96);
+    // v0.47 (RI3 #217): the preview is owner-drawn - the WM_DRAWITEM branch in
+    // SettingsProc paints the sample across the draft face + the committed
+    // [Font] Cascade pool. Empty cascade = single font, the old look.
+    CascadeFreeFace(g_pvPrimary);
+    g_pvPrimary.name = g_draft.fontName;
+    g_pvPrimary.f = CreateFontW(negH, 0, 0, 0,
         g_draft.fontBold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
         OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
         VARIABLE_PITCH, g_draft.fontName.c_str());
-    SendMessageW(g_fontPreview, WM_SETFONT, (WPARAM)prev, TRUE);
+    if (g_pvPrimary.f && !g_set.fontCascade.empty()) {
+        HDC dc = GetDC(nullptr);
+        HFONT old = (HFONT)SelectObject(dc, g_pvPrimary.f);
+        CascadeLoadRanges(g_pvPrimary, dc);
+        SelectObject(dc, old);
+        ReleaseDC(nullptr, dc);
+    }
+    CascadeFreePool(g_pvCascade);
+    if (!g_set.fontCascade.empty()) {
+        for (const auto& face : g_set.fontCascade) {
+            CascadeFaceInfo cf;
+            if (CascadeMakeFace(cf, face, negH, g_draft.fontBold))
+                g_pvCascade.push_back(cf);
+            else if (cf.f) DeleteObject(cf.f);
+        }
+    }
+    SendMessageW(g_fontPreview, WM_SETFONT, (WPARAM)g_pvPrimary.f, TRUE);
     InvalidateRect(g_fontPreview, nullptr, TRUE);
 }
 
@@ -6995,6 +7211,46 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             DeleteObject(f);
             return TRUE;
         }
+        if (g_fontPreview && di->hwndItem == g_fontPreview) {  // v0.47 font cascade sample
+            // The Font studio preview line: one string (Latin + Cyrillic + CJK +
+            // emoji) painted across the draft face and the [Font] Cascade pool -
+            // per-codepoint, the first face that covers the glyph draws it.
+            FillRect(di->hDC, &di->rcItem, GetSysColorBrush(COLOR_BTNFACE));
+            SetBkMode(di->hDC, TRANSPARENT);
+            SetTextColor(di->hDC, GetSysColor(COLOR_WINDOWTEXT));
+            wchar_t s[160] = {};
+            GetWindowTextW(g_fontPreview, s, 159);
+            HFONT f = g_pvPrimary.f ? g_pvPrimary.f
+                                    : (HFONT)SendMessageW(g_fontPreview, WM_GETFONT, 0, 0);
+            if (f && s[0]) {
+                HFONT oldF = (HFONT)SelectObject(di->hDC, f);
+                TEXTMETRICW tm = {};
+                GetTextMetricsW(di->hDC, &tm);
+                int tx = di->rcItem.left + Sc(g_setDpi, 2);
+                int ty = di->rcItem.top +
+                         ((di->rcItem.bottom - di->rcItem.top) - tm.tmHeight) / 2;
+                HFONT cur = f;
+                for (size_t ci = 0; ci < wcslen(s); ) {
+                    size_t clen = 1;
+                    if (!g_pvCascade.empty()) {
+                        DWORD cp = CascadeCpAt(s, ci, clen);
+                        HFONT pick = f;
+                        if (!CascadeCovers(g_pvPrimary, cp)) {
+                            for (const auto& cf : g_pvCascade)
+                                if (cf.ok && CascadeCovers(cf, cp)) { pick = cf.f; break; }
+                        }
+                        if (pick != cur) { SelectObject(di->hDC, pick); cur = pick; }
+                    }
+                    TextOutW(di->hDC, tx, ty, s + ci, (int)clen);
+                    SIZE sz = { 0, 0 };
+                    GetTextExtentPoint32W(di->hDC, s + ci, (int)clen, &sz);
+                    tx += sz.cx;
+                    ci += clen;
+                }
+                SelectObject(di->hDC, oldF);
+            }
+            return TRUE;
+        }
         for (int i = 0; i < 4; ++i) {                       // color patch buttons
             if (!g_thSw[i] || di->hwndItem != g_thSw[i]) continue;
             COLORREF c = i == 0 ? g_draftTheme.bg : i == 1 ? g_draftTheme.fg :
@@ -7371,8 +7627,11 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     // --- Font
     y = 12;
     MkLabel(g_setPage[PG_FONT], L"Preview", 16, y, 430);
-    g_fontPreview = MkOn(g_setPage[PG_FONT], L"STATIC", L"Aa Bb Cc 0123456789",
-                         SS_LEFT, 16, y + 20, 430, 40);
+    // v0.47 (RI3 #217): owner-drawn sample - Cyrillic + CJK + emoji + Latin in
+    // one line, painted across [Font] Cascade (WM_DRAWITEM branch in SettingsProc)
+    g_fontPreview = MkOn(g_setPage[PG_FONT], L"STATIC",
+                         L"Привет 世界 \U0001F642 AaBb0123",
+                         SS_OWNERDRAW, 16, y + 20, 430, 40);
     y += 70;
     // v0.13: pick the font from the installed families - typing free text was
     // a typo factory (unknown name => silent fallback to the GDI default).
