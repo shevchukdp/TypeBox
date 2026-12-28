@@ -350,7 +350,7 @@ try {
         Start-Sleep -Milliseconds 700
     }
     Tb $tb @('setmain', 'ni') | Out-Null
-    Tb $tb @('mainkey', '104') | Out-Null
+    Tb $tb @('mainkey', '72') | Out-Null   # VK_H = 0x48; 104 = VK_NUMPAD8 would type '8'
     Start-Sleep -Milliseconds 1200
     $dd = Tb $tb @('dd')
     if (($dd.Lines -join '') -notmatch 'dd=vis=1') {
@@ -398,7 +398,13 @@ try {
 
     if (-not (Test-Path -LiteralPath $Out)) { throw ('composite not written: ' + $Out) }
     $size = (Get-Item -LiteralPath $Out).Length
-    if ($size -lt 60000) { throw ('composite suspiciously small: ' + $size) }
+    # Sanity floor, not an exact-size gate. A fully rendered 2920x798 composite
+    # (drop-down capture + two text cards) lands around 55-65 KB; a blank or
+    # truncated one is far below 30 KB. 40000 separates the two with margin on
+    # both sides. (v0.48 CI lesson: the original 60000 sat just ABOVE the real
+    # rendered size and failed a correct composite - a sanity gate must sit
+    # below the minimum valid render, not above it.)
+    if ($size -lt 40000) { throw ('composite suspiciously small: ' + $size) }
     Write-Host ("uia-provider shot written: " + $Out + " (" + $size + " bytes)")
     exit 0
 }

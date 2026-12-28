@@ -77,13 +77,18 @@ function Start-TypingLine {
 }
 
 # The last-char trick (v0.39 law): WM_SETTEXT does not fire EN_CHANGE, so the
-# drop-down only updates on a real keystroke. 'ni' plus VK 104 ('h') is typed
+# drop-down only updates on a real keystroke. 'ni' plus the 'h' key is typed
 # through the edit; BOTH seeded aliases (nihon..., nihome...) match the prefix
 # 'nih' -> two rows, so the suite can prove Select moves the highlight.
+# 'h' is VK_H = 0x48 = 72. (v0.48 CI lesson: the suite passed 104 - 'h's
+# *character* code in Latin-1 (0x68) - but tbtest's mainkey takes a VK code, and
+# 104 = 0x68 = VK_NUMPAD8, so the edit became 'ni8' (numpad 8), which fuzzy-
+# matches nothing and fell back to the plugin-word rows. VK 78 = VK_N typed 'n'
+# correctly in the v0.47 baseline, so VK 72 = VK_H types 'h' the same way.)
 function Type-Nih {
     param([string]$TbTestPath)
     Tb $TbTestPath @('setmain', 'ni') | Out-Null
-    Tb $TbTestPath @('mainkey', '104') | Out-Null
+    Tb $TbTestPath @('mainkey', '72') | Out-Null
     Start-Sleep -Milliseconds 1200
 }
 
