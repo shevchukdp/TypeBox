@@ -128,7 +128,7 @@ public static class UiaShotComposer
             {
                 Color lc = light;
                 if (ln.StartsWith("uia root", StringComparison.Ordinal)) lc = cap;
-                else if (ln.Contains("pat=1", StringComparison.Ordinal)) lc = green;
+                else if (ln.IndexOf("pat=1", StringComparison.Ordinal) >= 0) lc = green;
                 y = DrawText(g, ln, monoLog, lc, cx2 + 24, y, colW - 48, 5, true);
             }
             y = DrawText(g, "TypeBox.log - GUI scratch box, timestamps stripped",

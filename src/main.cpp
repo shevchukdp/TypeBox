@@ -6348,7 +6348,13 @@ public:
 // DefWindowProc exactly as before (MSAA keeps working untouched).
 static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
     if (g_headless) return 0;               // §3.1 acceptance: nothing headless
-    if ((DWORD)w != (DWORD)(unsigned)-25) return 0;  // UiaRootObjectId only
+    // WM_GETOBJECT carries the object id in lParam as dwObjId (Winuser.h:
+    // "dwObjId = (LPARAM)(DWORD) lParam"); UiaRootObjectId (-25) means "a UI
+    // Automation provider". Cast to DWORD first - on 64-bit the sign extension
+    // of lParam otherwise breaks the comparison. (v0.48 CI lesson: checking
+    // wParam made the provider silent and every root fell back to the default
+    // window provider.)
+    if ((DWORD)l != (DWORD)(unsigned)-25) return 0;  // UIA root request only
     if (!UiaEnsure()) return 0;             // uiautomationcore.dll: Vista+ always has it
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // S_FALSE = already up; best effort
     DdUiaSync();                            // fresh snapshot before handing out the root
@@ -9288,6 +9294,16 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP + 35: {
         // v0.37 harness: dump the live drop-down rows (which row WILL drag out?)
         if (!g_ddWnd) { LogInfo(L"ddrows: none"); return 0; }
+        // v0.48 diagnostic: reveal the typed line + alias roster + item count so
+        // a UIA-wave row mismatch is self-explaining in the CI log.
+        {
+            int tl = GetWindowTextLengthW(g_edit);
+            std::wstring txt(tl > 0 ? tl : 0, L'\0');
+            if (tl > 0) GetWindowTextW(g_edit, &txt[0], tl + 1);
+            LogInfo(L"ddrow[dbg] text=[" + txt + L"] aliases=" +
+                    std::to_wstring(g_aliases.size()) + L" items=" +
+                    std::to_wstring(g_ddItems.size()));
+        }
         int top = g_ddTop;
         for (size_t i = 0; i < g_ddItems.size() && i < 12; ++i) {
             std::wstring raw = ((int)i < (int)g_ddSub.size()) ? g_ddSub[i] : g_ddItems[i];
