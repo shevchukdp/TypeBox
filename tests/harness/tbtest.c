@@ -249,24 +249,29 @@ static int UiaActRow(HWND target, int row, int invoke) {
     int n = 0;
     if (kids) kids->lpVtbl->get_Length(kids, &n);
     HRESULT hr = E_FAIL;
+    HRESULT phr = E_FAIL;   // v0.48: pattern-fetch hr, printed separately -
+                            // E_FAIL here means the pattern pointer never came
+                            // back (walk/marshal fault), distinct from a Select
+                            // that failed on its own.
     if (kids && row >= 0 && row < n) {
         IUIAutomationElement* el = NULL;
         if (SUCCEEDED(kids->lpVtbl->GetElement(kids, row, &el)) && el) {
             if (invoke) {
                 IInvokeProvider* ip = NULL;
                 IUnknown* unk = NULL;
-                el->lpVtbl->GetCurrentPattern(el, UIA_InvokePatternId, &unk);
-                if (unk) { ip = (IInvokeProvider*)unk; hr = ip->lpVtbl->Invoke(ip); unk->lpVtbl->Release(unk); }
+                phr = el->lpVtbl->GetCurrentPattern(el, UIA_InvokePatternId, &unk);
+                if (SUCCEEDED(phr) && unk) { ip = (IInvokeProvider*)unk; hr = ip->lpVtbl->Invoke(ip); unk->lpVtbl->Release(unk); }
             } else {
                 ISelectionItemProvider* si = NULL;
                 IUnknown* unk = NULL;
-                el->lpVtbl->GetCurrentPattern(el, UIA_SelectionItemPatternId, &unk);
-                if (unk) { si = (ISelectionItemProvider*)unk; hr = si->lpVtbl->Select(si); unk->lpVtbl->Release(unk); }
+                phr = el->lpVtbl->GetCurrentPattern(el, UIA_SelectionItemPatternId, &unk);
+                if (SUCCEEDED(phr) && unk) { si = (ISelectionItemProvider*)unk; hr = si->lpVtbl->Select(si); unk->lpVtbl->Release(unk); }
             }
             el->lpVtbl->Release(el);
         }
     }
-    printf("uia act=%s row=%d hr=%ld n=%d\n", invoke ? "invoke" : "select", row, (long)hr, n);
+    printf("uia act=%s row=%d phr=%ld hr=%ld n=%d\n", invoke ? "invoke" : "select",
+           row, (long)phr, (long)hr, n);
     if (kids) kids->lpVtbl->Release(kids);
     if (cond) cond->lpVtbl->Release(cond);
     if (root) root->lpVtbl->Release(root);
@@ -549,14 +554,25 @@ int main(int argc, char** argv) {
         if (!t) { printf(onDd ? "dd=none\n" : "no_window\n"); return onDd ? 8 : 2; }
         return UiaDump(t);
     } else if (strcmp(cmd, "uainvoke") == 0) {
-        /* v0.48: Invoke pattern on the row - RUNS it (Enter path). Manual
-         * desktop probe only; CI proves Invoke by pattern presence (pat=1
-         * in the uia dump) + the headless uia43 law, never by running. */
-        if (argc > 2) return UiaActRow(main_, atoi(argv[2]), 1);
+        /* v0.48: Invoke pattern on the DROP-DOWN row - RUNS it (Enter path).
+         * Manual desktop probe only; CI proves Invoke by pattern presence (pat=1
+         * in the uia dump) + the headless uia43 law, never by running.
+         * v0.48 CI lesson: this used to act on main_ - the console root. The
+         * patterns live on the dd tree's rows; act on the dd window itself. */
+        if (argc > 2) {
+            HWND dd = FindWindowW(L"TypeBoxDropDown", NULL);
+            if (!dd) { printf("dd=none\n"); return 8; }
+            return UiaActRow(dd, atoi(argv[2]), 1);
+        }
     } else if (strcmp(cmd, "uiselect") == 0) {
-        /* v0.48: SelectionItem.Select on the row - moves the highlight,
-         * runs nothing. Safe for suites. */
-        if (argc > 2) return UiaActRow(main_, atoi(argv[2]), 0);
+        /* v0.48: SelectionItem.Select on the dd row - moves the highlight,
+         * runs nothing. Safe for suites. (v0.48 CI lesson: was main_ - see
+         * uainvoke above; the dd window is the one carrying the row tree.) */
+        if (argc > 2) {
+            HWND dd = FindWindowW(L"TypeBoxDropDown", NULL);
+            if (!dd) { printf("dd=none\n"); return 8; }
+            return UiaActRow(dd, atoi(argv[2]), 0);
+        }
     } else if (strcmp(cmd, "uia43") == 0) {
         /* v0.48: post WM_APP+43 (the provider's Invoke path) directly -
          * the headless refusal law: the box must log 'uia invoke: would

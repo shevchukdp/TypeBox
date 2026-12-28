@@ -126,6 +126,12 @@ function Dump-BoxTail {
 
 $guardBefore = Get-GuardPids
 
+# v0.48 CI diagnostic: the host logs the UIA snapshot truth (open/items/sel/hdr)
+# at every WM_GETOBJECT hand-out, so a row-count mismatch is self-explaining
+# from the box log alone. Headless boxes never answer WM_GETOBJECT, so phases
+# 2-3 stay silent either way.
+$env:TYPEBOX_UIA_DBG = '1'
+
 # The seeded box: two aliases sharing the 'nih' prefix, one with a CJK tail.
 function Write-UiaIni {
     param([string]$BoxDir)
@@ -174,12 +180,16 @@ try {
     Assert-Ok ($null -ne $root2) 'p1_uia_dd_root_parsed' (($u2.Lines -join ' | '))
     if ($root2) {
         Assert-Ok ($root2.Ct -eq 50008) 'p1_dd_root_ct_list' ('ct=' + $root2.Ct)
-        Assert-Ok ($root2.Kids -ge 2) 'p1_dd_root_children' ('kids=' + $root2.Kids)
+        Assert-Ok ($root2.Kids -ge 2) 'p1_dd_root_children' `
+            ('kids=' + $root2.Kids + ' | raw: ' + ($u2.Lines -join ' | ') +
+             ' | box: ' + (Dump-BoxTail $box 60))
     }
-    $rows = Parse-UiaRows $u2.Lines
-    Assert-Ok ($rows.Count -ge 2) 'p1_rows_parsed' ('rows=' + $rows.Count)
+    $rows = @(Parse-UiaRows $u2.Lines)
+    Assert-Ok ($rows.Count -ge 2) 'p1_rows_parsed' ('rows=' + $rows.Count + ' | raw: ' + ($u2.Lines -join ' | '))
     $patRows = @($rows | Where-Object { $_.Pat -eq 1 })
-    Assert-Ok ($patRows.Count -ge 1) 'p1_invoke_pattern_present' ('pat1=' + $patRows.Count)
+    Assert-Ok ($patRows.Count -ge 1) 'p1_invoke_pattern_present' `
+        ('pat1=' + $patRows.Count + ' | raw: ' + ($u2.Lines -join ' | ') +
+         ' | box: ' + (Dump-BoxTail $box 60))
     $selRows = @($rows | Where-Object { $_.Sel -eq 1 })
     Assert-Ok ($selRows.Count -eq 0) 'p1_no_selection_initially' ('selrows=' + $selRows.Count)
 
@@ -194,13 +204,14 @@ try {
     # Select moves the highlight (SelectionItem pattern) and runs nothing
     $a = Tb $tb @('uiselect', '1')
     Assert-Ok ($a.Code -eq 0) 'p1_uiselect_ok' `
-        (($a.Lines -join ' ') + ' exit=' + $a.Code)
+        (($a.Lines -join ' ') + ' exit=' + $a.Code + ' | box: ' + (Dump-BoxTail $box 60))
     Start-Sleep -Milliseconds 600
     $u3 = Tb $tb @('uia', 'dd')
-    $rows3 = Parse-UiaRows $u3.Lines
+    $rows3 = @(Parse-UiaRows $u3.Lines)
     $sel3 = @($rows3 | Where-Object { $_.Sel -eq 1 })
     Assert-Ok ($sel3.Count -eq 1 -and $sel3[0].Idx -eq 1) 'p1_select_moved_to_row1' `
-        ('selrows=' + (($sel3 | ForEach-Object { $_.Idx }) -join ','))
+        ('selrows=' + (($sel3 | ForEach-Object { $_.Idx }) -join ',') +
+         ' | raw: ' + ($u3.Lines -join ' | ') + ' | box: ' + (Dump-BoxTail $box 60))
     Assert-Log $box 'FAULTED' 'p1_no_fault_run' -Absent
 }
 finally {

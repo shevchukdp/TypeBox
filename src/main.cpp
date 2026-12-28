@@ -5946,6 +5946,7 @@ class DdUiaRow : public IRawElementProviderSimple,
                  public ISelectionItemProvider,
                  public IInvokeProvider {
     IRawElementProviderFragmentRoot* m_root;   // AddRef'd tree root
+    int  m_kind;                               // 1 = console root, 2 = dd root
     int  m_idx;
     LONG m_refs;
     bool SnapHdr() {
@@ -5990,8 +5991,8 @@ class DdUiaRow : public IRawElementProviderSimple,
         LeaveCriticalSection(&g_duCs);
     }
 public:
-    DdUiaRow(IRawElementProviderFragmentRoot* root, int idx)
-        : m_root(root), m_idx(idx), m_refs(1) { m_root->AddRef(); }
+    DdUiaRow(IRawElementProviderFragmentRoot* root, int kind, int idx)
+        : m_root(root), m_kind(kind), m_idx(idx), m_refs(1) { m_root->AddRef(); }
     ~DdUiaRow() { if (m_root) m_root->Release(); }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
@@ -6084,15 +6085,21 @@ public:
             next = m_idx > 0 ? m_idx - 1 : -1;
         }
         if (next < 0) return S_FALSE;
-        *pRetVal = new DdUiaRow(m_root, next);
+        *pRetVal = new DdUiaRow(m_root, m_kind, next);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** pRetVal) override {
         if (!pRetVal) return E_POINTER;
-        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 2);
+        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 3);
         if (!sa) return E_OUTOFMEMORY;
-        long ids[2] = { kDdUiaTag, 1000 + m_idx };
-        for (long i = 0; i < 2; ++i) {
+        // v0.48 CI lesson: rows of BOTH roots used to share {tag, 1000+idx} -
+        // one runtime-id family across two different trees. UIA identifies
+        // elements by runtime id, so a reader holding both trees at once (NVDA
+        // does: the console root AND the dd root) cannot tell the rows apart.
+        // The kind digit (1 = console root, 2 = dd root) makes every id
+        // unique across trees.
+        long ids[3] = { kDdUiaTag, m_kind, 1000 + m_idx };
+        for (long i = 0; i < 3; ++i) {
             if (FAILED(SafeArrayPutElement(sa, &i, &ids[i]))) {
                 SafeArrayDestroy(sa);
                 return E_FAIL;
@@ -6249,11 +6256,11 @@ public:
         int n = SnapCount();
         if (n <= 0) return S_FALSE;
         if (direction == NavigateDirection_FirstChild) {
-            *pRetVal = new DdUiaRow(this, 0);
+            *pRetVal = new DdUiaRow(this, m_mainRoot ? 1 : 2, 0);
             return S_OK;
         }
         if (direction == NavigateDirection_LastChild) {
-            *pRetVal = new DdUiaRow(this, n - 1);
+            *pRetVal = new DdUiaRow(this, m_mainRoot ? 1 : 2, n - 1);
             return S_OK;
         }
         return S_FALSE;   // no parent / siblings above the root
@@ -6327,7 +6334,7 @@ public:
         }
         LeaveCriticalSection(&g_duCs);
         if (hit < 0) return S_FALSE;
-        *pRetVal = new DdUiaRow(this, hit);
+        *pRetVal = new DdUiaRow(this, m_mainRoot ? 1 : 2, hit);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** pRetVal) override {
@@ -6338,7 +6345,7 @@ public:
         int n = (int)g_duSnap.items.size();
         LeaveCriticalSection(&g_duCs);
         if (sel < 0 || sel >= n) return S_FALSE;
-        *pRetVal = new DdUiaRow(this, sel);
+        *pRetVal = new DdUiaRow(this, m_mainRoot ? 1 : 2, sel);
         return S_OK;
     }
 };
@@ -6358,6 +6365,27 @@ static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
     if (!UiaEnsure()) return 0;             // uiautomationcore.dll: Vista+ always has it
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // S_FALSE = already up; best effort
     DdUiaSync();                            // fresh snapshot before handing out the root
+    // v0.48 CI diagnostic (TYPEBOX_UIA_DBG=1, set by the wave suite): the
+    // snapshot truth at hand-out time. If the box log shows items=N here but
+    // the client dump walks a different count, the fault is in the UIA walk,
+    // not in the dd state.
+    static int uiaDbg = -1;
+    if (uiaDbg < 0)
+        uiaDbg = GetEnvironmentVariableW(L"TYPEBOX_UIA_DBG", nullptr, 0) > 0 ? 1 : 0;
+    if (uiaDbg) {
+        EnterCriticalSection(&g_duCs);
+        std::wstring hdrs;
+        for (size_t i = 0; i < g_duSnap.hdr.size() && i < 12; ++i) {
+            hdrs += std::to_wstring(g_duSnap.hdr[i] ? 1 : 0);
+            if (i + 1 < g_duSnap.hdr.size()) hdrs += L",";
+        }
+        LogInfo(std::wstring(L"uia root ") + (mainRoot ? L"main" : L"dd") +
+                L": open=" + std::to_wstring(g_duSnap.open ? 1 : 0) +
+                L" items=" + std::to_wstring(g_duSnap.items.size()) +
+                L" sel=" + std::to_wstring(g_duSnap.sel) +
+                L" hdr=[" + hdrs + L"]");
+        LeaveCriticalSection(&g_duCs);
+    }
     DdUiaRoot* root = new DdUiaRoot(mainRoot, h);
     root->AddRef();                         // g_duRoot keeps one ref for the events...
     if (g_duRoot) g_duRoot->Release();
@@ -9300,9 +9328,19 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
             int tl = GetWindowTextLengthW(g_edit);
             std::wstring txt(tl > 0 ? tl : 0, L'\0');
             if (tl > 0) GetWindowTextW(g_edit, &txt[0], tl + 1);
+            // v0.48: open/sel/hdr too - a UIA row mismatch must be
+            // self-explaining from the log alone (hdr flags say whether the
+            // row the provider refused to pattern is a section header).
+            std::wstring hdrs;
+            for (size_t i = 0; i < g_ddHdr.size() && i < 12; ++i) {
+                hdrs += std::to_wstring(g_ddHdr[i] ? 1 : 0);
+                if (i + 1 < g_ddHdr.size()) hdrs += L",";
+            }
             LogInfo(L"ddrow[dbg] text=[" + txt + L"] aliases=" +
                     std::to_wstring(g_aliases.size()) + L" items=" +
-                    std::to_wstring(g_ddItems.size()));
+                    std::to_wstring(g_ddItems.size()) +
+                    L" open=" + std::to_wstring((g_ddWnd && IsWindowVisible(g_ddWnd)) ? 1 : 0) +
+                    L" sel=" + std::to_wstring(g_ddSel) + L" hdr=[" + hdrs + L"]");
         }
         int top = g_ddTop;
         for (size_t i = 0; i < g_ddItems.size() && i < 12; ++i) {
