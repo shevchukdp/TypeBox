@@ -38,6 +38,8 @@
 #include <ole2.h>         // v0.37 drop-out: DoDragDrop/IDataObject
 #include <oleidl.h>
 #include <shlobj.h>       // v0.37: DROPFILES + SHCreateStdEnumFmtEtc (MinGW homes)
+#include <oleauto.h>         // v0.48: VARIANT / SysAllocStringW for the UIA provider
+#include <uiautomationcore.h> // v0.48: provider interfaces (after initguid.h: IIDs emitted)
 
 #ifndef TYPEBOX_VERSION
 #define TYPEBOX_VERSION 0.0.0-dev
@@ -5334,6 +5336,7 @@ static size_t g_ddB = 0, g_ddE = 0;                  // word slot inside the edi
 static std::wstring g_ghostFull;         // the unique full candidate for the text
 static bool         g_ghostVis = false;  // what the last paint showed (invalidation)
 static void DdSyncTitle();               // fwd: defined with the title probe below
+static void DdUiaSync();                 // fwd: v0.48 UIA provider snapshot (section below)
 
 static bool GhostVisibleNow() {
     if (g_ghostFull.empty() || g_hsrch || !g_edit) return false;
@@ -5379,6 +5382,7 @@ static void DdSyncTitle() {   // cheap state probe for the test harness
             ? L"|g=" + std::to_wstring(g_ghostFull.size() -
                                        (size_t)GetWindowTextLengthW(g_edit))
             : L"")).c_str());
+    DdUiaSync();   // v0.48: the UIA snapshot rides the same state-change point
 }
 
 static int DdVisibleRows() {
@@ -5416,6 +5420,7 @@ static void DdClose() {
         g_ghostVis = false;
         if (was && g_edit) InvalidateRect(g_edit, nullptr, TRUE);
     }
+    DdUiaSync();   // v0.48: the snapshot must see the closed (emptied) list
 }
 
 // ---------------- v0.47 (RI3 #217): [Font] Cascade= fallback faces ----------
@@ -5814,9 +5819,554 @@ static void DdTryDragOut(HWND h) {
     if (SUCCEEDED(hr)) LogInfo(L"dragout: " + g_dragPath + L" (effect " + std::to_wstring(effect) + L")");
 }
 
+// ---------------- v0.48 (ROADMAP #76 / RI2 #184): UIA provider prototype ----
+//
+// The drop-down is a painted popup (DropDownProc), not a real list control,
+// so screen readers see nothing today. This section answers WM_GETOBJECT on
+// the main window and on the dd window with a UIA provider: each root is a
+// fragment root whose children are the list rows - Name = row text,
+// IsSelected state, screen BoundingRectangle, and Invoke / SelectionItem
+// patterns on the rows (Invoke = the Enter path, Select = move only).
+//
+// The provider entry points (UiaReturnRawElementProvider /
+// UiaRaiseAutomationEvent) are resolved at runtime from uiautomationcore.dll:
+// MinGW-w64 ships the headers but no import lib, so one code path serves
+// both the MinGW and the CI MSVC builds (same lesson as v0.47's
+// GetFontUnicodeRanges shim). The id constants below mirror the frozen UIA
+// sdk numbers - the host never pulls the 22k-line client header.
+//
+// Hard limits (RESEARCH_PLAN §3.1):
+//   - headless: WM_GETOBJECT is never answered and DdUiaSync() is a no-op,
+//     so "no provider calls under TYPEBOX_HEADLESS=1" holds by construction;
+//   - every provider method reads a critical-section-protected snapshot of
+//     the dd state (UIA may call us off the window thread), so a racing or
+//     stale client can never dereference list memory the window thread has
+//     already moved;
+//   - Invoke/Select only post WM_APP+43/44 back to the window thread, which
+//     re-checks visibility, bounds and headers before touching g_ddSel, and
+//     refuses to run anything under headless ("would run ..." log).
+//
+// What the prototype does NOT do (decision-gate facts): the dd keeps
+// WS_EX_NOACTIVATE - focus stays on the edit - so NVDA/Narrator still read
+// the focused edit unless pointed at the provider directly. Announce-on-open
+// rides on the UIA structure/property events raised from DdUiaSync(); the
+// manual NVDA/Narrator checklist lives in docs/ACCESSIBILITY.md.
+
+// UIA id mirrors (frozen sdk numbers; see uiautomationclient.h)
+static const int kUiaEvtStructureChanged = 20002;  // UIA_StructureChangedEventId
+static const int kUiaEvtPropChanged      = 20004;  // UIA_AutomationPropertyChangedEventId
+static const int kUiaCtrlTypeProp        = 30003;  // UIA_ControlTypePropertyId
+static const int kUiaNameProp            = 30005;  // UIA_NamePropertyId
+static const int kUiaHasKbFocusProp      = 30008;  // UIA_HasKeyboardFocusPropertyId
+static const int kUiaIsKbFocusableProp   = 30009;  // UIA_IsKeyboardFocusablePropertyId
+static const int kUiaIsContentProp       = 30017;  // UIA_IsContentElementPropertyId
+static const int kUiaIsSelectedProp      = 30079;  // UIA_SelectionItemIsSelectedPropertyId
+static const int kUiaInvokePattern       = 10000;  // UIA_InvokePatternId
+static const int kUiaSelItemPattern      = 10010;  // UIA_SelectionItemPatternId
+static const int kUiaListItemCtrl        = 50007;  // UIA_ListItemControlTypeId
+static const int kUiaListCtrl            = 50008;  // UIA_ListControlTypeId
+static const int kUiaWindowCtrl          = 50032;  // UIA_WindowControlTypeId
+static const int kDdUiaTag               = 0x5442; // 'TB' runtime-id family tag
+
+typedef LRESULT(CALLBACK* PFN_UiaReturnRawElementProvider)(HWND, WPARAM, LPARAM,
+                                                           IRawElementProviderSimple*);
+typedef HRESULT(CALLBACK* PFN_UiaRaiseAutomationEvent)(IRawElementProviderSimple*, int);
+static HMODULE g_uiaMod = nullptr;
+static PFN_UiaReturnRawElementProvider g_pUiaReturn = nullptr;
+static PFN_UiaRaiseAutomationEvent     g_pUiaRaise = nullptr;
+static IRawElementProviderSimple*      g_duRoot = nullptr;  // latest root, kept for events
+
+static bool UiaEnsure() {
+    if (g_pUiaReturn && g_pUiaRaise) return true;
+    if (!g_uiaMod) g_uiaMod = LoadLibraryW(L"uiautomationcore.dll");
+    if (!g_uiaMod) return false;
+    g_pUiaReturn = reinterpret_cast<PFN_UiaReturnRawElementProvider>(
+        GetProcAddress(g_uiaMod, "UiaReturnRawElementProvider"));
+    g_pUiaRaise = reinterpret_cast<PFN_UiaRaiseAutomationEvent>(
+        GetProcAddress(g_uiaMod, "UiaRaiseAutomationEvent"));
+    return g_pUiaReturn && g_pUiaRaise;
+}
+
+// Snapshot of the dd state, guarded by g_duCs. UIA clients may call provider
+// methods from any thread; the window thread publishes here (DdUiaSync from
+// DdSyncTitle/DdClose) and readers never touch the live globals.
+struct DdUiaSnap {
+    bool open;
+    int  sel, top, rowH, dpi, visRows, clientW, cx, cy;
+    std::vector<std::wstring> items;
+    std::vector<char>         hdr;
+    std::wstring              line;   // current edit text (main-root Name)
+};
+static DdUiaSnap        g_duSnap;
+static CRITICAL_SECTION g_duCs;
+static bool             g_duCsReady = false;
+static bool             g_duPrevOpen = false;
+static int              g_duPrevSel = -1;
+
+static void DdUiaSync() {
+    if (g_headless) return;               // §3.1: the provider never exists headless
+    if (!g_duCsReady) { InitializeCriticalSection(&g_duCs); g_duCsReady = true; }
+    EnterCriticalSection(&g_duCs);
+    DdUiaSnap s;
+    s.open = g_ddWnd && IsWindowVisible(g_ddWnd);
+    s.sel = g_ddSel; s.top = g_ddTop; s.rowH = g_ddRowH; s.dpi = g_ddDpi;
+    s.visRows = DdVisibleRows(); s.clientW = 0; s.cx = 0; s.cy = 0;
+    if (s.open) {
+        POINT pt = { 0, 0 };
+        ClientToScreen(g_ddWnd, &pt);
+        s.cx = pt.x; s.cy = pt.y;
+        RECT cr; GetClientRect(g_ddWnd, &cr);
+        s.clientW = cr.right;
+        s.items = g_ddItems;              // the lists are small; DdUpdate's plugin
+        s.hdr = g_ddHdr;                  // round-trips cost far more than this copy
+    }
+    if (g_edit) {
+        int len = GetWindowTextLengthW(g_edit);
+        if (len > 0) {
+            s.line.resize((size_t)len);
+            GetWindowTextW(g_edit, &s.line[0], len + 1);
+            s.line.resize(wcslen(s.line.c_str()));
+        }
+    }
+    bool openChanged = s.open != g_duPrevOpen;
+    bool selChanged  = s.sel != g_duPrevSel;
+    g_duPrevOpen = s.open; g_duPrevSel = s.sel;
+    g_duSnap = std::move(s);
+    LeaveCriticalSection(&g_duCs);
+    if (g_duRoot && g_pUiaRaise) {        // best-effort announce nudge for readers
+        if (openChanged) g_pUiaRaise(g_duRoot, kUiaEvtStructureChanged);
+        else if (selChanged) g_pUiaRaise(g_duRoot, kUiaEvtPropChanged);
+    }
+}
+
+// One drop-down row: Name/IsSelected/rect from the snapshot; Invoke and
+// SelectionItem post back to the window thread. Headers get no patterns.
+class DdUiaRow : public IRawElementProviderSimple,
+                 public IRawElementProviderFragment,
+                 public ISelectionItemProvider,
+                 public IInvokeProvider {
+    IRawElementProviderFragmentRoot* m_root;   // AddRef'd tree root
+    int  m_idx;
+    LONG m_refs;
+    bool SnapHdr() {
+        EnterCriticalSection(&g_duCs);
+        bool r = m_idx >= 0 && m_idx < (int)g_duSnap.hdr.size() && g_duSnap.hdr[m_idx];
+        LeaveCriticalSection(&g_duCs);
+        return r;
+    }
+    bool SnapSel() {
+        EnterCriticalSection(&g_duCs);
+        bool r = m_idx >= 0 && m_idx == g_duSnap.sel;
+        LeaveCriticalSection(&g_duCs);
+        return r;
+    }
+    int SnapCount() {
+        EnterCriticalSection(&g_duCs);
+        int n = (int)g_duSnap.items.size();
+        LeaveCriticalSection(&g_duCs);
+        return n;
+    }
+    std::wstring SnapName() {
+        EnterCriticalSection(&g_duCs);
+        std::wstring r;
+        if (m_idx >= 0 && m_idx < (int)g_duSnap.items.size()) r = g_duSnap.items[m_idx];
+        LeaveCriticalSection(&g_duCs);
+        return r;
+    }
+    void SnapRect(UiaRect* out) {
+        out->left = out->top = out->width = out->height = 0;
+        EnterCriticalSection(&g_duCs);
+        const DdUiaSnap& s = g_duSnap;
+        if (s.open && m_idx >= 0 && m_idx < (int)s.items.size()) {
+            int v = m_idx - s.top;
+            if (v >= 0 && v < s.visRows) {
+                int pad = Sc(s.dpi, 2);          // same padding as PaintDropDown
+                out->left = s.cx + pad;
+                out->top = s.cy + v * s.rowH + pad;
+                out->width = s.clientW - 2 * pad;
+                out->height = s.rowH;
+            }
+        }
+        LeaveCriticalSection(&g_duCs);
+    }
+public:
+    DdUiaRow(IRawElementProviderFragmentRoot* root, int idx)
+        : m_root(root), m_idx(idx), m_refs(1) { m_root->AddRef(); }
+    ~DdUiaRow() { if (m_root) m_root->Release(); }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (riid == IID_IUnknown)
+            *ppv = static_cast<IUnknown*>(static_cast<IRawElementProviderSimple*>(this));
+        else if (riid == IID_IRawElementProviderSimple)
+            *ppv = static_cast<IRawElementProviderSimple*>(this);
+        else if (riid == IID_IRawElementProviderFragment)
+            *ppv = static_cast<IRawElementProviderFragment*>(this);
+        else if (riid == IID_ISelectionItemProvider)
+            *ppv = static_cast<ISelectionItemProvider*>(this);
+        else if (riid == IID_IInvokeProvider)
+            *ppv = static_cast<IInvokeProvider*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&m_refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG r = InterlockedDecrement(&m_refs);
+        if (r == 0) { delete this; return 0; }
+        return (ULONG)r;
+    }
+
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = (ProviderOptions)(ProviderOptions_ServerSideProvider |
+                                     ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID patternId,
+                                                IUnknown** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        if (!SnapHdr()) {
+            if (patternId == kUiaInvokePattern)
+                *pRetVal = static_cast<IInvokeProvider*>(this);
+            else if (patternId == kUiaSelItemPattern)
+                *pRetVal = static_cast<ISelectionItemProvider*>(this);
+        }
+        if (*pRetVal) AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId,
+                                              VARIANT* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        VariantInit(pRetVal);
+        if (propertyId == kUiaNameProp) {
+            std::wstring n = SnapName();
+            V_VT(pRetVal) = VT_BSTR;
+            V_BSTR(pRetVal) = SysAllocStringLen(n.c_str(), (UINT)n.size());
+            return V_BSTR(pRetVal) ? S_OK : E_OUTOFMEMORY;
+        }
+        if (propertyId == kUiaCtrlTypeProp) {
+            V_VT(pRetVal) = VT_I4; V_I4(pRetVal) = kUiaListItemCtrl;
+            return S_OK;
+        }
+        if (propertyId == kUiaIsSelectedProp) {
+            V_VT(pRetVal) = VT_BOOL;
+            V_BOOL(pRetVal) = SnapSel() ? VARIANT_TRUE : VARIANT_FALSE;
+            return S_OK;
+        }
+        if (propertyId == kUiaIsContentProp) {
+            V_VT(pRetVal) = VT_BOOL; V_BOOL(pRetVal) = VARIANT_TRUE;
+            return S_OK;
+        }
+        if (propertyId == kUiaIsKbFocusableProp || propertyId == kUiaHasKbFocusProp) {
+            V_VT(pRetVal) = VT_BOOL; V_BOOL(pRetVal) = VARIANT_FALSE;
+            return S_OK;
+        }
+        return S_OK;   // VT_EMPTY everywhere else
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(
+            IRawElementProviderSimple** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction,
+                                      IRawElementProviderFragment** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        int next = -1;
+        if (direction == NavigateDirection_NextSibling) {
+            next = m_idx + 1 < SnapCount() ? m_idx + 1 : -1;
+        } else if (direction == NavigateDirection_PreviousSibling) {
+            next = m_idx > 0 ? m_idx - 1 : -1;
+        }
+        if (next < 0) return S_FALSE;
+        *pRetVal = new DdUiaRow(m_root, next);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 2);
+        if (!sa) return E_OUTOFMEMORY;
+        long ids[2] = { kDdUiaTag, 1000 + m_idx };
+        for (long i = 0; i < 2; ++i) {
+            if (FAILED(SafeArrayPutElement(sa, &i, &ids[i]))) {
+                SafeArrayDestroy(sa);
+                return E_FAIL;
+            }
+        }
+        *pRetVal = sa;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        SnapRect(pRetVal);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(
+            IRawElementProviderFragmentRoot** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = m_root;
+        m_root->AddRef();
+        return S_OK;
+    }
+
+    // ISelectionItemProvider - single-selection list: Select moves the
+    // highlight, AddToSelection is the same gesture, Remove is a no-op.
+    HRESULT STDMETHODCALLTYPE Select() override {
+        if (g_ddOwner)
+            PostMessageW(g_ddOwner, WM_APP + 44, (WPARAM)(unsigned)m_idx, 0);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE AddToSelection() override { return Select(); }
+    HRESULT STDMETHODCALLTYPE RemoveFromSelection() override { return S_OK; }
+    // BOOL* here matches BOTH toolchains: the MinGW virtual is WINBOOL* and
+    // the sdk docs show BOOL* - both are plain int, so the override binds.
+    HRESULT STDMETHODCALLTYPE get_IsSelected(BOOL* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = SnapSel() ? 1 : 0;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_SelectionContainer(
+            IRawElementProviderSimple** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;
+    }
+
+    // IInvokeProvider - the Enter path: WM_APP+43 re-checks on the window
+    // thread and runs the row (DdPick(true)); headers never get this pattern.
+    HRESULT STDMETHODCALLTYPE Invoke() override {
+        if (g_ddOwner)
+            PostMessageW(g_ddOwner, WM_APP + 43, (WPARAM)(unsigned)m_idx, 0);
+        return S_OK;
+    }
+};
+
+// The fragment root: the dd window itself (the row list) or the console
+// window (Name = the typed line; rows appear as children while the dd is
+// open). Children are created on demand; the snapshot guards every read.
+class DdUiaRoot : public IRawElementProviderSimple,
+                  public IRawElementProviderFragment,
+                  public IRawElementProviderFragmentRoot {
+    bool m_mainRoot;
+    HWND m_hwnd;          // the window this root answers for (rect queries)
+    LONG m_refs;
+    int SnapCount() {
+        EnterCriticalSection(&g_duCs);
+        int n = g_duSnap.open ? (int)g_duSnap.items.size() : 0;
+        LeaveCriticalSection(&g_duCs);
+        return n;
+    }
+    std::wstring SnapName() {
+        EnterCriticalSection(&g_duCs);
+        std::wstring r = m_mainRoot ? g_duSnap.line : std::wstring();
+        LeaveCriticalSection(&g_duCs);
+        return r;
+    }
+public:
+    DdUiaRoot(bool mainRoot, HWND hwnd) : m_mainRoot(mainRoot), m_hwnd(hwnd), m_refs(1) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (riid == IID_IUnknown)
+            *ppv = static_cast<IUnknown*>(static_cast<IRawElementProviderSimple*>(this));
+        else if (riid == IID_IRawElementProviderSimple)
+            *ppv = static_cast<IRawElementProviderSimple*>(this);
+        else if (riid == IID_IRawElementProviderFragment)
+            *ppv = static_cast<IRawElementProviderFragment*>(this);
+        else if (riid == IID_IRawElementProviderFragmentRoot)
+            *ppv = static_cast<IRawElementProviderFragmentRoot*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&m_refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        LONG r = InterlockedDecrement(&m_refs);
+        if (r == 0) { delete this; return 0; }
+        return (ULONG)r;
+    }
+
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = (ProviderOptions)(ProviderOptions_ServerSideProvider |
+                                     ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID patternId,
+                                                IUnknown** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;   // roots carry no control patterns
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId,
+                                              VARIANT* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        VariantInit(pRetVal);
+        if (propertyId == kUiaNameProp) {
+            std::wstring n = SnapName();
+            V_VT(pRetVal) = VT_BSTR;
+            V_BSTR(pRetVal) = SysAllocStringLen(n.c_str(), (UINT)n.size());
+            return V_BSTR(pRetVal) ? S_OK : E_OUTOFMEMORY;
+        }
+        if (propertyId == kUiaCtrlTypeProp) {
+            V_VT(pRetVal) = VT_I4;
+            V_I4(pRetVal) = m_mainRoot ? kUiaWindowCtrl : kUiaListCtrl;
+            return S_OK;
+        }
+        if (propertyId == kUiaIsContentProp) {
+            V_VT(pRetVal) = VT_BOOL; V_BOOL(pRetVal) = VARIANT_TRUE;
+            return S_OK;
+        }
+        if (propertyId == kUiaIsKbFocusableProp || propertyId == kUiaHasKbFocusProp) {
+            V_VT(pRetVal) = VT_BOOL; V_BOOL(pRetVal) = VARIANT_FALSE;
+            return S_OK;
+        }
+        return S_OK;   // VT_EMPTY everywhere else
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(
+            IRawElementProviderSimple** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction,
+                                      IRawElementProviderFragment** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        int n = SnapCount();
+        if (n <= 0) return S_FALSE;
+        if (direction == NavigateDirection_FirstChild) {
+            *pRetVal = new DdUiaRow(this, 0);
+            return S_OK;
+        }
+        if (direction == NavigateDirection_LastChild) {
+            *pRetVal = new DdUiaRow(this, n - 1);
+            return S_OK;
+        }
+        return S_FALSE;   // no parent / siblings above the root
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 2);
+        if (!sa) return E_OUTOFMEMORY;
+        long ids[2] = { kDdUiaTag, m_mainRoot ? 1 : 2 };
+        for (long i = 0; i < 2; ++i) {
+            if (FAILED(SafeArrayPutElement(sa, &i, &ids[i]))) {
+                SafeArrayDestroy(sa);
+                return E_FAIL;
+            }
+        }
+        *pRetVal = sa;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        pRetVal->left = pRetVal->top = pRetVal->width = pRetVal->height = 0;
+        if (m_mainRoot) {
+            RECT rc; GetWindowRect(m_hwnd, &rc);   // message-free query, any thread
+            pRetVal->left = rc.left; pRetVal->top = rc.top;
+            pRetVal->width = rc.right - rc.left; pRetVal->height = rc.bottom - rc.top;
+        } else {
+            EnterCriticalSection(&g_duCs);
+            const DdUiaSnap& s = g_duSnap;
+            if (s.open) {
+                int pad = Sc(s.dpi, 4);          // DdUpdate: h = rows*rowH + Sc(4)
+                pRetVal->left = s.cx;
+                pRetVal->top = s.cy;
+                pRetVal->width = s.clientW;
+                pRetVal->height = s.visRows * s.rowH + pad;
+            }
+            LeaveCriticalSection(&g_duCs);
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(
+            IRawElementProviderFragmentRoot** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = static_cast<IRawElementProviderFragmentRoot*>(this);
+        AddRef();
+        return S_OK;
+    }
+
+    // IRawElementProviderFragmentRoot extras
+    HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(double x, double y,
+            IRawElementProviderFragment** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        EnterCriticalSection(&g_duCs);
+        int hit = -1;
+        const DdUiaSnap& s = g_duSnap;
+        if (s.open) {
+            int pad = Sc(s.dpi, 2);
+            for (int i = s.top; i < (int)s.items.size() && hit < 0; ++i) {
+                int v = i - s.top;
+                if (v >= s.visRows) break;
+                int l = s.cx + pad, t = s.cy + v * s.rowH + pad;
+                int r = s.cx + s.clientW - pad, b = s.cy + (v + 1) * s.rowH + pad;
+                if (x >= l && x < r && y >= t && y < b) hit = i;
+            }
+        }
+        LeaveCriticalSection(&g_duCs);
+        if (hit < 0) return S_FALSE;
+        *pRetVal = new DdUiaRow(this, hit);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** pRetVal) override {
+        if (!pRetVal) return E_POINTER;
+        *pRetVal = nullptr;
+        EnterCriticalSection(&g_duCs);
+        int sel = g_duSnap.open ? g_duSnap.sel : -1;
+        int n = (int)g_duSnap.items.size();
+        LeaveCriticalSection(&g_duCs);
+        if (sel < 0 || sel >= n) return S_FALSE;
+        *pRetVal = new DdUiaRow(this, sel);
+        return S_OK;
+    }
+};
+
+// WM_GETOBJECT answer: 0 = "no provider from us" (headless, no UIA, or the
+// API refused) and the window falls through to DefWindowProc exactly as before.
+static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
+    if (g_headless) return 0;               // §3.1 acceptance: nothing headless
+    if (!UiaEnsure()) return 0;             // uiautomationcore.dll: Vista+ always has it
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // S_FALSE = already up; best effort
+    DdUiaSync();                            // fresh snapshot before handing out the root
+    DdUiaRoot* root = new DdUiaRoot(mainRoot, h);
+    root->AddRef();                         // g_duRoot keeps one ref for the events...
+    if (g_duRoot) g_duRoot->Release();
+    g_duRoot = root;
+    LRESULT r = g_pUiaReturn(h, w, l, root);
+    root->Release();                        // ...this ref is the call's own
+    return r;
+}
+
 static LRESULT CALLBACK DropDownProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_ERASEBKGND:  return 1;                       // all painting in WM_PAINT
+    case WM_GETOBJECT: {                                 // v0.48: UIA provider (dd root)
+        LRESULT r = DdUiaAnswer(h, w, l, false);
+        if (r) return r;
+        break;
+    }
     case WM_DPICHANGED: {                                 // v0.29 PMv2 wave
         g_ddDpi = LOWORD(w) >= 96 ? (int)LOWORD(w) : 96;
         if (g_ddFont) { DeleteObject(g_ddFont); g_ddFont = nullptr; }
@@ -8675,6 +9225,11 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
         LogInfo(m);
         return 0;
     }
+    case WM_GETOBJECT: {                                 // v0.48: UIA provider (main root)
+        LRESULT r = DdUiaAnswer(hWnd, wp, lp, true);
+        if (r) return r;
+        break;
+    }
     // v0.29 suite hooks (tbtest dpichg/fontinfo). A 96-DPI machine cannot get
     // a real WM_DPICHANGED, so the suite injects the very same path: we build
     // the proposed rect the way the system would (origin kept, size MulDiv'd)
@@ -8818,6 +9373,28 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                 L" msix=" + dv(L"msiexec /x broken.msi") +
                 L" evt=" + dv(L"wevtutil cl System") +
                 L" ben=" + dv(L"echo bcdedit"));
+        return 0;
+    }
+    case WM_APP + 43: {   // v0.48: UIA Invoke on a drop-down row (screen reader)
+        int i = (int)wp;
+        if (g_headless) {                               // §3.1: never run under headless
+            LogInfo(L"uia invoke: would run row " + std::to_wstring(i));
+            return 0;
+        }
+        if (DdVisible() && i >= 0 && i < (int)g_ddItems.size() && !DdIsHdr(i)) {
+            g_ddSel = i; g_ddSelKb = true;
+            DdPick(true);                               // same path as Enter on the row
+        }
+        return 0;
+    }
+    case WM_APP + 44: {   // v0.48: UIA Select on a drop-down row (move, no run)
+        int i = (int)wp;
+        if (g_headless) return 0;
+        if (DdVisible() && i >= 0 && i < (int)g_ddItems.size() && !DdIsHdr(i)) {
+            g_ddSel = i; g_ddSelKb = true;
+            DdKeepVisible(); DdSyncTitle();
+            InvalidateRect(g_ddWnd, nullptr, FALSE);
+        }
         return 0;
     }
     case WM_SIZE: {
@@ -9126,6 +9703,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_DESTROY:
+        if (g_duRoot) { g_duRoot->Release(); g_duRoot = nullptr; }  // v0.48: UIA root
         UnregisterHotKey(hWnd, kHotkeyId);
         if (g_hkHook) { UnhookWindowsHookEx(g_hkHook); g_hkHook = nullptr; }
         RemoveTrayIcon();
