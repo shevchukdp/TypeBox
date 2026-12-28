@@ -45,7 +45,7 @@ jobs:
 
       - name: Build tbtest harness (cl)
         shell: cmd
-        run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib
+        run: cl /O2 /nologo /Fo:build\tbtest.obj /Fe:tests\harness\tbtest.exe tests\harness\tbtest.c user32.lib ole32.lib oleaut32.lib
 
       - name: Wave suite run 1 (35 asserts)
         shell: pwsh

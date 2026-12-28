@@ -24,6 +24,7 @@ function Get-WaveConfig {
         'v0450' { return @{ Word = 'aliases-browse'; Cmd = ''; Headline = 'aliases browse wave - Settings > Aliases Browse button picks the action path'; Out = 'docs/screenshots/aliases-browse.png'; Shot = 'aliases-browse' } }
         'v0460' { return @{ Word = 'lang-console'; Cmd = ''; Headline = 'lang-console wave - [Language] Console=ru runs the console page in RU while Settings stay EN'; Out = 'docs/screenshots/lang-console.png'; Shot = 'lang-console' } }
         'v0470' { return @{ Word = 'font-cascade'; Cmd = ''; Headline = 'font-cascade wave - [Font] Cascade= renders CJK drop-down rows across fallback faces'; Out = 'docs/screenshots/font-cascade.png'; Shot = 'font-cascade' } }
+        'v0480' { return @{ Word = 'uia-provider'; Cmd = ''; Headline = 'uia-provider wave - UIA provider lets screen readers read drop-down rows (prototype)'; Out = 'docs/screenshots/uia-provider.png'; Shot = 'uia-provider' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -43,7 +44,7 @@ Write-Host ('VERSION=' + $ver)
 $tb = Join-Path $RepoRoot 'tests\harness\tbtest.exe'
 $obj = Join-Path $BuildDir 'tbtest.obj'
 $tbSrc = Join-Path $RepoRoot 'tests\harness\tbtest.c'
-& cl /O2 /nologo ("/Fo:$obj") ("/Fe:$tb") $tbSrc user32.lib
+& cl /O2 /nologo ("/Fo:$obj") ("/Fe:$tb") $tbSrc user32.lib ole32.lib oleaut32.lib
 if ($LASTEXITCODE -ne 0) { throw ('tbtest build failed: ' + $LASTEXITCODE) }
 
 # Stage the shipped DLL roster and every matching sidecar manifest.
@@ -107,6 +108,12 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # drop-down capture (the CJK alias row across [Font] Cascade= faces)
     # + log evidence.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-font-cascade.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'uia-provider') {
+    # v0.48 adds no command word either: the composite is a real drop-down
+    # capture + the REAL UIA client read-back (tbtest uia dumps) + log
+    # evidence. The read-back needs a GUI box (the provider exists only
+    # outside TYPEBOX_HEADLESS) - the shot script owns that box.
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-uia-provider.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
 }

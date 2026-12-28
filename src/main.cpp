@@ -6343,10 +6343,12 @@ public:
     }
 };
 
-// WM_GETOBJECT answer: 0 = "no provider from us" (headless, no UIA, or the
-// API refused) and the window falls through to DefWindowProc exactly as before.
+// WM_GETOBJECT answer: 0 = "no provider from us" (headless, not the UIA root
+// id, no UIA, or the API refused) and the window falls through to
+// DefWindowProc exactly as before (MSAA keeps working untouched).
 static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
     if (g_headless) return 0;               // §3.1 acceptance: nothing headless
+    if ((DWORD)w != (DWORD)(unsigned)-25) return 0;  // UiaRootObjectId only
     if (!UiaEnsure()) return 0;             // uiautomationcore.dll: Vista+ always has it
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);  // S_FALSE = already up; best effort
     DdUiaSync();                            // fresh snapshot before handing out the root

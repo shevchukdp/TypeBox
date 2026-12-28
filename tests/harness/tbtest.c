@@ -9,8 +9,8 @@
  * a read-only window query against a running TypeBox.
  *
  * Build (same toolchains as the host):
- *   MinGW-w64:  x86_64-w64-mingw32-gcc -O2 -o tbtest.exe tbtest.c -luser32
- *   MSVC:       cl /O2 /Fe:tbtest.exe tbtest.c user32.lib
+ *   MinGW-w64:  x86_64-w64-mingw32-gcc -O2 -o tbtest.exe tbtest.c -luser32 -lole32 -loleaut32
+ *   MSVC:       cl /O2 /Fe:tbtest.exe tbtest.c user32.lib ole32.lib oleaut32.lib
  *
  * Usage: tbtest <command> [args...]   (exit code = 0 ok, >0 harness error)
  *
@@ -60,6 +60,20 @@
  *   gettextid <id>              WM_GETTEXT UTF-8 from Settings child with GWLP_ID <id> -> textid=[%s] r=%ld
  *   dpichg <dpi>                WM_APP+31: pretend a DPI change        -> dpichg %d applied
  *   fontinfo                    WM_APP+32: font metrics log line   -> fontinfo logged
+ *   uia [dd]                    v0.48: UIA client dump - root Name/ct +
+ *                               per-row name/sel/ct/pat. Headless: the
+ *                               host has no provider, so the dump shows
+ *                               the DEFAULT window provider (Name = the
+ *                               window title) - that contrast is the law.
+ *   uainvoke <row>              v0.48: Invoke pattern on the row - RUNS
+ *                               it (Enter path). Manual desktop probe
+ *                               only; a suite that invoked an alias row
+ *                               would break the zero-new-PID law.
+ *   uiselect <row>              v0.48: SelectionItem Select on the row
+ *                               (moves the highlight, runs nothing)
+ *   uia43 <row>                 v0.48: post WM_APP+43 (the provider's
+ *                               Invoke path) directly - the headless
+ *                               'would run row N' refusal law
  *   rect <class>                window geometry by class name    -> rect %dx%d at %d,%d vis=%d / none
  *
  * Wide payloads ride WM_COPYDATA (dwData 38/39/41): a raw LPARAM pointer from
@@ -73,6 +87,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+/* v0.48: UIA client (screen-reader read-through). initguid.h MUST come
+ * first - it emits the CLSID_CUIAutomation / IID data the dump below
+ * references (MSVC + MinGW alike). oleauto.h brings the VARIANT/BSTR
+ * helpers; tbtest links ole32+oleaut32 for CoCreateInstance /
+ * SysFreeString / VariantClear. uiautomationclient.h is the frozen
+ * client-side SDK header. */
+#include <initguid.h>
+#include <oleauto.h>
+#include <uiautomationclient.h>
 
 #define WM_HOTKEY_MSG 0x0312
 #define KHotkeyId     666   /* same lineage as TypeAndRun HotKeyId=666 */
@@ -148,6 +171,108 @@ static void ArgWideA(const char* s, wchar_t* buf, int cch) {
 static void ArgWideU8(const char* s, wchar_t* buf, int cch) {
     MultiByteToWideChar(65001, 0, s, -1, buf, cch);
     buf[cch - 1] = 0;
+}
+
+/* ---- v0.48 UIA client helpers (uia / uainvoke / uiselect) -----------------
+ * tbtest is its own process: it creates a fresh CUIAutomation, binds
+ * ElementFromHandle on the target window and reads the host's provider.
+ * Headless boxes never answer WM_GETOBJECT (the 3.1 law), so the dump then
+ * shows the DEFAULT window provider (Name = the window title) - that
+ * contrast is the dormancy assert. Output is line-oriented and ASCII except
+ * for row names (UTF-8), so suites can parse it with -match. */
+static int UiaDump(HWND target) {
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    IUIAutomation* au = NULL;
+    HRESULT hr = CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                  &IID_IUIAutomation, (void**)&au);
+    if (FAILED(hr) || !au) { printf("uia nocom hr=%ld\n", (long)hr); return 10; }
+    IUIAutomationElement* root = NULL;
+    hr = au->lpVtbl->ElementFromHandle(au, target, &root);
+    if (FAILED(hr) || !root) { printf("uia noelement hr=%ld\n", (long)hr);
+        au->lpVtbl->Release(au); return 11; }
+    BSTR name = NULL;
+    root->lpVtbl->get_CurrentName(root, &name);
+    VARIANT vct; VariantInit(&vct);
+    root->lpVtbl->GetCurrentPropertyValue(root, UIA_ControlTypePropertyId, &vct);
+    IUIAutomationCondition* cond = NULL;
+    au->lpVtbl->CreateTrueCondition(au, &cond);
+    IUIAutomationElementArray* kids = NULL;
+    int n = 0;
+    if (cond) hr = root->lpVtbl->FindAll(root, TreeScope_Children, cond, &kids);
+    if (SUCCEEDED(hr) && kids) kids->lpVtbl->get_Length(kids, &n);
+    char a[512] = {0};
+    if (name) { WideCharToMultiByte(65001, 0, name, -1, a, 511, NULL, NULL); SysFreeString(name); }
+    printf("uia root=[%s] ct=%ld children=%d\n", a, vct.lVal == 0 ? 0 : (long)vct.lVal, n);
+    VariantClear(&vct);
+    int i;                                   /* C89-safe: CI compiles this as C */
+    for (i = 0; i < n; ++i) {
+        IUIAutomationElement* el = NULL;
+        if (!kids || FAILED(kids->lpVtbl->GetElement(kids, i, &el)) || !el) continue;
+        name = NULL;
+        el->lpVtbl->get_CurrentName(el, &name);
+        VARIANT vsel; VariantInit(&vsel);
+        el->lpVtbl->GetCurrentPropertyValue(el, UIA_SelectionItemIsSelectedPropertyId, &vsel);
+        VARIANT vct2; VariantInit(&vct2);
+        el->lpVtbl->GetCurrentPropertyValue(el, UIA_ControlTypePropertyId, &vct2);
+        IUnknown* pat = NULL;
+        el->lpVtbl->GetCurrentPattern(el, UIA_InvokePatternId, &pat);
+        char b[512] = {0};
+        if (name) { WideCharToMultiByte(65001, 0, name, -1, b, 511, NULL, NULL); SysFreeString(name); }
+        printf("uia row %d=[%s] sel=%d ct=%ld pat=%d\n", i, b,
+               vsel.vt == VT_BOOL ? (vsel.boolVal ? 1 : 0) : -1,
+               vct2.lVal == 0 ? 0 : (long)vct2.lVal, pat ? 1 : 0);
+        if (pat) pat->lpVtbl->Release(pat);
+        VariantClear(&vsel); VariantClear(&vct2);
+        el->lpVtbl->Release(el);
+    }
+    if (kids) kids->lpVtbl->Release(kids);
+    if (cond) cond->lpVtbl->Release(cond);
+    root->lpVtbl->Release(root);
+    au->lpVtbl->Release(au);
+    CoUninitialize();
+    return 0;
+}
+
+static int UiaActRow(HWND target, int row, int invoke) {
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    IUIAutomation* au = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                &IID_IUIAutomation, (void**)&au)) || !au) {
+        printf("uia nocom\n"); return 10;
+    }
+    IUIAutomationElement* root = NULL;
+    au->lpVtbl->ElementFromHandle(au, target, &root);
+    IUIAutomationCondition* cond = NULL;
+    au->lpVtbl->CreateTrueCondition(au, &cond);
+    IUIAutomationElementArray* kids = NULL;
+    if (root && cond) root->lpVtbl->FindAll(root, TreeScope_Children, cond, &kids);
+    int n = 0;
+    if (kids) kids->lpVtbl->get_Length(kids, &n);
+    HRESULT hr = E_FAIL;
+    if (kids && row >= 0 && row < n) {
+        IUIAutomationElement* el = NULL;
+        if (SUCCEEDED(kids->lpVtbl->GetElement(kids, row, &el)) && el) {
+            if (invoke) {
+                IInvokeProvider* ip = NULL;
+                IUnknown* unk = NULL;
+                el->lpVtbl->GetCurrentPattern(el, UIA_InvokePatternId, &unk);
+                if (unk) { ip = (IInvokeProvider*)unk; hr = ip->lpVtbl->Invoke(ip); unk->lpVtbl->Release(unk); }
+            } else {
+                ISelectionItemProvider* si = NULL;
+                IUnknown* unk = NULL;
+                el->lpVtbl->GetCurrentPattern(el, UIA_SelectionItemPatternId, &unk);
+                if (unk) { si = (ISelectionItemProvider*)unk; hr = si->lpVtbl->Select(si); unk->lpVtbl->Release(unk); }
+            }
+            el->lpVtbl->Release(el);
+        }
+    }
+    printf("uia act=%s row=%d hr=%ld n=%d\n", invoke ? "invoke" : "select", row, (long)hr, n);
+    if (kids) kids->lpVtbl->Release(kids);
+    if (cond) cond->lpVtbl->Release(cond);
+    if (root) root->lpVtbl->Release(root);
+    au->lpVtbl->Release(au);
+    CoUninitialize();
+    return SUCCEEDED(hr) ? 0 : 12;
 }
 
 int main(int argc, char** argv) {
@@ -415,6 +540,32 @@ int main(int argc, char** argv) {
     } else if (strcmp(cmd, "fontinfo") == 0) {
         SendMessageW(main_, WM_APP + 32, 0, 0);
         printf("fontinfo logged\n");
+    } else if (strcmp(cmd, "uia") == 0) {
+        /* v0.48: 'uia' dumps the main window's UIA tree; 'uia dd' the
+         * drop-down's. Headless: the host has no provider, so the dump
+         * shows the default window provider (Name = window title). */
+        int onDd = (argc > 2 && strcmp(argv[2], "dd") == 0);
+        HWND t = onDd ? FindWindowW(L"TypeBoxDropDown", NULL) : main_;
+        if (!t) { printf(onDd ? "dd=none\n" : "no_window\n"); return onDd ? 8 : 2; }
+        return UiaDump(t);
+    } else if (strcmp(cmd, "uainvoke") == 0) {
+        /* v0.48: Invoke pattern on the row - RUNS it (Enter path). Manual
+         * desktop probe only; CI proves Invoke by pattern presence (pat=1
+         * in the uia dump) + the headless uia43 law, never by running. */
+        if (argc > 2) return UiaActRow(main_, atoi(argv[2]), 1);
+    } else if (strcmp(cmd, "uiselect") == 0) {
+        /* v0.48: SelectionItem.Select on the row - moves the highlight,
+         * runs nothing. Safe for suites. */
+        if (argc > 2) return UiaActRow(main_, atoi(argv[2]), 0);
+    } else if (strcmp(cmd, "uia43") == 0) {
+        /* v0.48: post WM_APP+43 (the provider's Invoke path) directly -
+         * the headless refusal law: the box must log 'uia invoke: would
+         * run row N' and run nothing. UIA is not involved (a headless box
+         * has no provider to call). */
+        if (argc > 2) {
+            PostMessageW(main_, WM_APP + 43, (WPARAM)(unsigned)atoi(argv[2]), 0);
+            printf("uia43\n");
+        }
     } else if (strcmp(cmd, "rect") == 0) {
         if (argc > 2) {
             wchar_t cls[96];
