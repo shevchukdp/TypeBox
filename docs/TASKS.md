@@ -201,7 +201,7 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       (2407928 B sha256 260e5284..., 56 entries, 24 DLLs), archive
       /home/shdp/content/TypeBox-releases/v0.46.0/, playbook journal row,
       RU report.
-- [ ] **v0.47.0 `font-cascade`** - everyone wave step 2 (RI3 #217): `[Font]
+- [x] **v0.47.0 `font-cascade`** - everyone wave step 2 (RI3 #217): `[Font]
       Cascade=<faces>` per-codepoint fallback faces on the painted surfaces.
       `SplitCascade()` (`;`/`,`-split, trim, CI-dedupe, cap 8) + `LoadSettings`
       parse/log (roster line + per missing face `not installed - GDI will
@@ -217,12 +217,23 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
       edit stays a standard control (GDI font linking) - documented honestly in
       CONFIG.md; TypeBox.ini commented example; VERSION 0.46.0 -> 0.47.0.
       Cross-compile clean (x86_64-w64-mingw32-g++, full link with -lwinmm).
-      Release cycle in flight 2026-12-27: CI wave (test-v0470 26/26 x2,
-      regression 10/10, composite font-cascade.png vision-read), tag v0.47.0
-      via API, release (image-led RU body), downloaded-bytes gate (gate-v0470 +
-      wave suite, audit-words OK), zip with 5 sidecars, archive
-      /home/shdp/content/TypeBox-releases/v0.47.0/, playbook journal row,
-      RU report - final IDs land in the docs commit at cycle end.
+      Released 2026-12-28: CI wave 52192607751 success (test-v0470 26/26 x2,
+      carried regression 10/10 + aliases-browse 25/25 x2, composite
+      font-cascade.png vision-read PASS - CJK real glyphs, not tofu); tag
+      v0.47.0 -> f1a0f34 via API; tag build 52195784563 success; release id
+      500172638 (image-led RU body, filled template, no unfilled placeholders);
+      downloaded-bytes gate run 52196741657 success: gate-v0470 24/24 + wave
+      suite 26/26 + audit-words OK (50 words); zip 2418515 B sha256
+      787128ece... 56 entries (24 DLLs + 5 sidecars); archive
+      /home/shdp/content/TypeBox-releases/v0.47.0/ with GATES-VERIFIED.txt;
+      playbook journal row; RU report. Crash debug cycle: first CI runs died
+      on the first dd open with Cascade ON - root cause: the
+      GetFontUnicodeRanges export returns a SIZE in bytes, not a pointer (the
+      shim dereferenced 0x2E8); fix f9cb9e6 = two-call pattern + defensive
+      cRanges check. Shot capture fix 3fc1af4: dense 3x5px sampling grid (the
+      960x41 dd under-sampled at 9x13: colors=7 vs >= 8) + WM_PRINTCLIENT as
+      method 1 (cross-process HDC rejected -> PrintWindow flag=0 fallback won,
+      colors=16).
       Remaining from the v0.40 "everyone" list: UIA provider
       prototype (ROADMAP #76/RI2 #184, L).
 - [ ] Original v0.40 "everyone" items (UIA provider) move to a later wave after
