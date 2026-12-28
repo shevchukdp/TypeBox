@@ -149,6 +149,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class CascadeShotNative
 {
@@ -162,8 +163,31 @@ public static class CascadeShotNative
     static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")]
     static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr h, StringBuilder text, int max);
+    [DllImport("user32.dll")]
+    static extern int GetWindowTextLength(IntPtr h);
 
     public sealed class Shot { public Bitmap Bmp; public string Detail; }
+
+    const uint WM_PRINTCLIENT = 0x0318;
+
+    static int CountColors(Bitmap bmp, int w, int ht)
+    {
+        // Dense grid on purpose: a drop-down is short (1-3 rows), so the old
+        // 9x13px grid sampled the text band only a handful of times and a
+        // CORRECTLY painted row could score just under the threshold (the
+        // v0.47.0 shot failure: colors=7 vs >= 8). 3x5px keeps the check
+        // meaningful - a blank capture still scores 1-2 (fill + frame only),
+        // real antialiased text scores far above 8.
+        Dictionary<int, int> seen = new Dictionary<int, int>();
+        for (int yy = 1; yy < ht; yy += 3)
+            for (int xx = 1; xx < w; xx += 5)
+                seen[bmp.GetPixel(xx, yy).ToArgb()] = 1;
+        return seen.Count;
+    }
 
     public static Shot Capture(string cls, int fillR, int fillG, int fillB)
     {
@@ -176,6 +200,35 @@ public static class CascadeShotNative
         if (w < 50 || ht < 30)
             return new Shot { Detail = String.Format("window too small: {0} {1}x{2}", cls, w, ht) };
         if (!IsWindowVisible(h)) detail += "WARNING: window not visible; ";
+        // state probe: the dd title carries "TypeBoxDropDown|items|sel|top|..."
+        int tl = GetWindowTextLength(h);
+        StringBuilder ttl = new StringBuilder(tl + 2);
+        GetWindowText(h, ttl, ttl.Capacity);
+        detail += String.Format("rect {0}x{1} title '{2}'; ", w, ht, ttl);
+
+        // Method 1: explicit WM_PRINTCLIENT - the window procedure paints
+        // straight into the DC we hand over (the same message PrintWindow
+        // delivers internally). Deterministic: no DWM-surface staleness, no
+        // flag quirks. DropDownProc answers WM_PRINTCLIENT by design.
+        {
+            Bitmap bmp = new Bitmap(w, ht, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(fillR, fillG, fillB));
+                IntPtr hdc = g.GetHdc();
+                try { SendMessage(h, WM_PRINTCLIENT, hdc, IntPtr.Zero); }
+                finally { g.ReleaseHdc(hdc); }
+            }
+            int seen = CountColors(bmp, w, ht);
+            if (seen >= 8)
+            {
+                detail += String.Format("ok WM_PRINTCLIENT {0}x{1} colors={2}", w, ht, seen);
+                return new Shot { Bmp = bmp, Detail = detail };
+            }
+            detail += String.Format("(WM_PRINTCLIENT colors={0}) ", seen);
+            bmp.Dispose();
+        }
+        // Methods 2+3: classic PrintWindow, as every earlier wave used.
         foreach (uint flag in new uint[] { 0, 2 })
         {
             Bitmap bmp = new Bitmap(w, ht, PixelFormat.Format24bppRgb);
@@ -187,16 +240,13 @@ public static class CascadeShotNative
                 try { ok = PrintWindow(h, hdc, flag); }
                 finally { g.ReleaseHdc(hdc); }
             }
-            Dictionary<int, int> seen = new Dictionary<int, int>();
-            for (int yy = 1; yy < ht; yy += 9)
-                for (int xx = 1; xx < w; xx += 13)
-                    seen[bmp.GetPixel(xx, yy).ToArgb()] = 1;
-            if (ok && seen.Count >= 8)
+            int seen = CountColors(bmp, w, ht);
+            if (ok && seen >= 8)
             {
-                detail += String.Format("ok flag={0} {1}x{2} colors={3}", flag, w, ht, seen.Count);
+                detail += String.Format("ok flag={0} {1}x{2} colors={3}", flag, w, ht, seen);
                 return new Shot { Bmp = bmp, Detail = detail };
             }
-            detail += String.Format("(flag={0} unusable ok={1} colors={2}) ", flag, ok, seen.Count);
+            detail += String.Format("(flag={0} unusable ok={1} colors={2}) ", flag, ok, seen);
             bmp.Dispose();
         }
         return new Shot { Detail = detail };
