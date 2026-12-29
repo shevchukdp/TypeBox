@@ -5874,7 +5874,27 @@ typedef HRESULT(CALLBACK* PFN_UiaRaiseAutomationEvent)(IRawElementProviderSimple
 static HMODULE g_uiaMod = nullptr;
 static PFN_UiaReturnRawElementProvider g_pUiaReturn = nullptr;
 static PFN_UiaRaiseAutomationEvent     g_pUiaRaise = nullptr;
-static IRawElementProviderSimple*      g_duRoot = nullptr;  // latest root, kept for events
+class DdUiaRoot;   // fwd: the two per-window roots (defined below)
+static DdUiaRoot*                      g_duMainRoot = nullptr; // main-window root, event target
+static DdUiaRoot*                      g_duDdRoot  = nullptr;  // dd-window root, event target
+
+// v0.48 CI lesson: the dd root walked as a phantom child (ct=List, sel=0,
+// E_FAIL on the pattern) while the main root walked fine, and the hand-off
+// log alone could not say WHICH provider calls the client made during the
+// walk. TYPEBOX_UIA_DBG=1 logs provider calls here - the wave's own suite
+// sets it, so the next CI run self-explains the dd walk. Bounded per
+// hand-out (see DdUiaDbgBudget) so the flood cannot drown the suite's
+// 60-line FAIL tail: the walk happens right after each WM_GETOBJECT.
+static int DdUiaDbgOn() {
+    static int v = -1;
+    if (v < 0) v = GetEnvironmentVariableW(L"TYPEBOX_UIA_DBG", nullptr, 0) > 0 ? 1 : 0;
+    return v;
+}
+static volatile LONG g_duDbgBudget = 0;   // remaining walk-log calls this hand-out
+static void DdUiaDbgReset() { InterlockedExchange(&g_duDbgBudget, 40); }
+static bool DdUiaDbgTake() {
+    return DdUiaDbgOn() && InterlockedDecrement(&g_duDbgBudget) >= 0;
+}
 
 static bool UiaEnsure() {
     if (g_pUiaReturn && g_pUiaRaise) return true;
@@ -5933,9 +5953,20 @@ static void DdUiaSync() {
     g_duPrevOpen = s.open; g_duPrevSel = s.sel;
     g_duSnap = std::move(s);
     LeaveCriticalSection(&g_duCs);
-    if (g_duRoot && g_pUiaRaise) {        // best-effort announce nudge for readers
-        if (openChanged) g_pUiaRaise(g_duRoot, kUiaEvtStructureChanged);
-        else if (selChanged) g_pUiaRaise(g_duRoot, kUiaEvtPropChanged);
+    // v0.48 CI fix: each window keeps its OWN root slot. The old single
+    // shared root slot meant a main-root hand-out released the dd root the
+    // dd walk was holding (and vice versa) - the client then walked a
+    // half-dead tree (the dd phantom: ct=List child, sel=0, E_FAIL on the
+    // pattern). Raise on both roots so NVDA/Narrator see the change on the
+    // tree they actually hold.
+    if (g_pUiaRaise) {
+        if (openChanged) {
+            if (g_duMainRoot) g_pUiaRaise((IRawElementProviderSimple*)g_duMainRoot, kUiaEvtStructureChanged);
+            if (g_duDdRoot)   g_pUiaRaise((IRawElementProviderSimple*)g_duDdRoot,   kUiaEvtStructureChanged);
+        } else if (selChanged) {
+            if (g_duMainRoot) g_pUiaRaise((IRawElementProviderSimple*)g_duMainRoot, kUiaEvtPropChanged);
+            if (g_duDdRoot)   g_pUiaRaise((IRawElementProviderSimple*)g_duDdRoot,   kUiaEvtPropChanged);
+        }
     }
 }
 
@@ -5949,6 +5980,9 @@ class DdUiaRow : public IRawElementProviderSimple,
     int  m_kind;                               // 1 = console root, 2 = dd root
     int  m_idx;
     LONG m_refs;
+    std::wstring DbgWho() const {
+        return std::wstring(L"row/") + std::to_wstring(m_idx);
+    }
     bool SnapHdr() {
         EnterCriticalSection(&g_duCs);
         bool r = m_idx >= 0 && m_idx < (int)g_duSnap.hdr.size() && g_duSnap.hdr[m_idx];
@@ -6029,6 +6063,9 @@ public:
                                                 IUnknown** pRetVal) override {
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" GetPatternProvider " + std::to_wstring((long)patternId));
         if (!SnapHdr()) {
             if (patternId == kUiaInvokePattern)
                 *pRetVal = static_cast<IInvokeProvider*>(this);
@@ -6042,6 +6079,9 @@ public:
                                               VARIANT* pRetVal) override {
         if (!pRetVal) return E_POINTER;
         VariantInit(pRetVal);
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" GetPropertyValue " + std::to_wstring((long)propertyId));
         if (propertyId == kUiaNameProp) {
             std::wstring n = SnapName();
             V_VT(pRetVal) = VT_BSTR;
@@ -6084,6 +6124,10 @@ public:
         } else if (direction == NavigateDirection_PreviousSibling) {
             next = m_idx > 0 ? m_idx - 1 : -1;
         }
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" Navigate dir=" + std::to_wstring((long)direction) +
+                    L" next=" + std::to_wstring(next));
         if (next < 0) return S_FALSE;
         *pRetVal = new DdUiaRow(m_root, m_kind, next);
         return S_OK;
@@ -6182,6 +6226,7 @@ class DdUiaRoot : public IRawElementProviderSimple,
     }
 public:
     DdUiaRoot(bool mainRoot, HWND hwnd) : m_mainRoot(mainRoot), m_hwnd(hwnd), m_refs(1) {}
+    const wchar_t* DbgWho() const { return m_mainRoot ? L"main-root" : L"dd-root"; }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
         if (!ppv) return E_POINTER;
@@ -6201,6 +6246,8 @@ public:
     ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)InterlockedIncrement(&m_refs); }
     ULONG STDMETHODCALLTYPE Release() override {
         LONG r = InterlockedDecrement(&m_refs);
+        if (DdUiaDbgTake()) LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                                  L" release refs->" + std::to_wstring(r));
         if (r == 0) { delete this; return 0; }
         return (ULONG)r;
     }
@@ -6215,12 +6262,18 @@ public:
                                                 IUnknown** pRetVal) override {
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" GetPatternProvider " + std::to_wstring((long)patternId));
         return S_OK;   // roots carry no control patterns
     }
     HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId,
                                               VARIANT* pRetVal) override {
         if (!pRetVal) return E_POINTER;
         VariantInit(pRetVal);
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" GetPropertyValue " + std::to_wstring((long)propertyId));
         if (propertyId == kUiaNameProp) {
             std::wstring n = SnapName();
             V_VT(pRetVal) = VT_BSTR;
@@ -6254,6 +6307,10 @@ public:
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
         int n = SnapCount();
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
+                    L" Navigate dir=" + std::to_wstring((long)direction) +
+                    L" n=" + std::to_wstring(n));
         if (n <= 0) return S_FALSE;
         if (direction == NavigateDirection_FirstChild) {
             *pRetVal = new DdUiaRow(this, m_mainRoot ? 1 : 2, 0);
@@ -6319,6 +6376,8 @@ public:
             IRawElementProviderFragment** pRetVal) override {
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() + L" ElementProviderFromPoint");
         EnterCriticalSection(&g_duCs);
         int hit = -1;
         const DdUiaSnap& s = g_duSnap;
@@ -6340,6 +6399,8 @@ public:
     HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** pRetVal) override {
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() + L" GetFocus");
         EnterCriticalSection(&g_duCs);
         int sel = g_duSnap.open ? g_duSnap.sel : -1;
         int n = (int)g_duSnap.items.size();
@@ -6387,9 +6448,11 @@ static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
         LeaveCriticalSection(&g_duCs);
     }
     DdUiaRoot* root = new DdUiaRoot(mainRoot, h);
-    root->AddRef();                         // g_duRoot keeps one ref for the events...
-    if (g_duRoot) g_duRoot->Release();
-    g_duRoot = root;
+    root->AddRef();                         // g_du*Root keeps one ref for the events...
+    DdUiaRoot*& slot = mainRoot ? g_duMainRoot : g_duDdRoot;
+    if (slot) slot->Release();              // drop only the SAME window's old root
+    slot = root;
+    DdUiaDbgReset();                        // the client's walk starts now: fresh budget
     LRESULT r = g_pUiaReturn(h, w, l, root);
     root->Release();                        // ...this ref is the call's own
     return r;
@@ -9759,7 +9822,8 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_DESTROY:
-        if (g_duRoot) { g_duRoot->Release(); g_duRoot = nullptr; }  // v0.48: UIA root
+        if (g_duMainRoot) { g_duMainRoot->Release(); g_duMainRoot = nullptr; }  // v0.48: UIA root
+        if (g_duDdRoot)   { g_duDdRoot->Release();   g_duDdRoot = nullptr; }
         UnregisterHotKey(hWnd, kHotkeyId);
         if (g_hkHook) { UnhookWindowsHookEx(g_hkHook); g_hkHook = nullptr; }
         RemoveTrayIcon();
