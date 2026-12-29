@@ -6124,6 +6124,10 @@ public:
             next = m_idx + 1 < SnapCount() ? m_idx + 1 : -1;
         } else if (direction == NavigateDirection_PreviousSibling) {
             next = m_idx > 0 ? m_idx - 1 : -1;
+        } else if (direction == NavigateDirection_Parent) {
+            *pRetVal = m_root;
+            m_root->AddRef();
+            return S_OK;
         }
         if (DdUiaDbgTake())
             LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
@@ -6285,7 +6289,7 @@ public:
         }
         if (propertyId == kUiaCtrlTypeProp) {
             V_VT(pRetVal) = VT_I4;
-            V_I4(pRetVal) = kUiaWindowCtrl;
+            V_I4(pRetVal) = kUiaListCtrl;
             return S_OK;
         }
         if (propertyId == kUiaIsContentProp) {
@@ -6465,7 +6469,20 @@ static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
     if (slot) slot->Release();              // drop only the SAME window's old root
     slot = root;
     DdUiaDbgReset();                        // the client's walk starts now: fresh budget
-    LRESULT r = g_pUiaReturn(h, w, l, root);
+
+    IRawElementProviderSimple* provider = root;
+    if (!mainRoot) {
+        // Fix 8: avoid the 'phantom' root child by making the first row the entry point
+        EnterCriticalSection(&g_duCs);
+        int n = (int)g_duSnap.items.size();
+        LeaveCriticalSection(&g_duCs);
+        if (n > 0) {
+            DdUiaRow* row0 = new DdUiaRow(root, 2, 0);
+            provider = row0;
+        }
+    }
+
+    LRESULT r = g_pUiaReturn(h, w, l, provider);
     if (DdUiaDbgTake())
         LogInfo(std::wstring(L"uia dbg ") + (mainRoot ? L"main" : L"dd") + 
                 L" return-res=" + std::to_wstring((long)r) + L" tid=" + std::to_wstring(GetCurrentThreadId()));
