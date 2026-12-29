@@ -5981,7 +5981,8 @@ class DdUiaRow : public IRawElementProviderSimple,
     int  m_idx;
     LONG m_refs;
     std::wstring DbgWho() const {
-        return std::wstring(L"row/") + std::to_wstring(m_idx);
+        return std::wstring(L"row/") + std::to_wstring(m_kind) + L"-" +
+               std::to_wstring(m_idx);
     }
     bool SnapHdr() {
         EnterCriticalSection(&g_duCs);
@@ -6134,6 +6135,8 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** pRetVal) override {
         if (!pRetVal) return E_POINTER;
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() + L" GetRuntimeId");
         SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 3);
         if (!sa) return E_OUTOFMEMORY;
         // v0.48 CI lesson: rows of BOTH roots used to share {tag, 1000+idx} -
@@ -6324,10 +6327,19 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** pRetVal) override {
         if (!pRetVal) return E_POINTER;
-        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 2);
+        if (DdUiaDbgTake())
+            LogInfo(std::wstring(L"uia dbg ") + DbgWho() + L" GetRuntimeId");
+        SAFEARRAY* sa = SafeArrayCreateVector(VT_I4, 0, 3);
         if (!sa) return E_OUTOFMEMORY;
-        long ids[2] = { kDdUiaTag, m_mainRoot ? 1 : 2 };
-        for (long i = 0; i < 2; ++i) {
+        // v0.48 CI fix 5: the root id used to be 2 elements {tag, kind} while
+        // the rows are 3 {tag, kind, 1000+idx}. The UIA client cache keys
+        // elements by runtime id and compares prefixes, so the dd root {TB,2}
+        // collided with the dd rows {TB,2,1000+idx}: the walk synthesized a
+        // phantom child (root's ct + row's IsSelected + E_FAIL on the pattern,
+        // none of which any provider class returns). Root = 3rd digit 0,
+        // rows 1000+idx: every id in the family is now 3 elements and unique.
+        long ids[3] = { kDdUiaTag, m_mainRoot ? 1 : 2, 0 };
+        for (long i = 0; i < 3; ++i) {
             if (FAILED(SafeArrayPutElement(sa, &i, &ids[i]))) {
                 SafeArrayDestroy(sa);
                 return E_FAIL;
