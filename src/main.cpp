@@ -6125,7 +6125,7 @@ public:
         } else if (direction == NavigateDirection_PreviousSibling) {
             next = m_idx > 0 ? m_idx - 1 : -1;
         } else if (direction == NavigateDirection_Parent) {
-            *pRetVal = m_root;
+            *pRetVal = static_cast<IRawElementProviderFragment*>(m_root);
             m_root->AddRef();
             return S_OK;
         }
