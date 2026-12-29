@@ -6082,7 +6082,7 @@ public:
         VariantInit(pRetVal);
         if (DdUiaDbgTake())
             LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
-                    L" GetPropertyValue " + std::to_wstring((long)propertyId));
+                    L" GetProp " + std::to_wstring((long)propertyId) + L" tid=" + std::to_wstring(GetCurrentThreadId()));
         if (propertyId == kUiaNameProp) {
             std::wstring n = SnapName();
             V_VT(pRetVal) = VT_BSTR;
@@ -6276,7 +6276,7 @@ public:
         VariantInit(pRetVal);
         if (DdUiaDbgTake())
             LogInfo(std::wstring(L"uia dbg ") + DbgWho() +
-                    L" GetPropertyValue " + std::to_wstring((long)propertyId));
+                    L" GetProp " + std::to_wstring((long)propertyId) + L" tid=" + std::to_wstring(GetCurrentThreadId()));
         if (propertyId == kUiaNameProp) {
             std::wstring n = SnapName();
             V_VT(pRetVal) = VT_BSTR;
@@ -6466,6 +6466,9 @@ static LRESULT DdUiaAnswer(HWND h, WPARAM w, LPARAM l, bool mainRoot) {
     slot = root;
     DdUiaDbgReset();                        // the client's walk starts now: fresh budget
     LRESULT r = g_pUiaReturn(h, w, l, root);
+    if (DdUiaDbgTake())
+        LogInfo(std::wstring(L"uia dbg ") + (mainRoot ? L"main" : L"dd") + 
+                L" return-res=" + std::to_wstring((long)r) + L" tid=" + std::to_wstring(GetCurrentThreadId()));
     root->Release();                        // ...this ref is the call's own
     return r;
 }
