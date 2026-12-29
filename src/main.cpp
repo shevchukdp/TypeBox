@@ -6285,7 +6285,7 @@ public:
         }
         if (propertyId == kUiaCtrlTypeProp) {
             V_VT(pRetVal) = VT_I4;
-            V_I4(pRetVal) = m_mainRoot ? kUiaWindowCtrl : kUiaListCtrl;
+            V_I4(pRetVal) = kUiaWindowCtrl;
             return S_OK;
         }
         if (propertyId == kUiaIsContentProp) {
