@@ -40,6 +40,7 @@
 #include <shlobj.h>       // v0.37: DROPFILES + SHCreateStdEnumFmtEtc (MinGW homes)
 #include <oleauto.h>         // v0.48: VARIANT / SysAllocStringW for the UIA provider
 #include <uiautomationcore.h> // v0.48: provider interfaces (after initguid.h: IIDs emitted)
+#include <uiautomationcoreapi.h> // v0.48: UiaHostProviderFromHwnd
 
 #ifndef TYPEBOX_VERSION
 #define TYPEBOX_VERSION 0.0.0-dev
@@ -5871,9 +5872,11 @@ static const int kDdUiaTag               = 0x5442; // 'TB' runtime-id family tag
 typedef LRESULT(CALLBACK* PFN_UiaReturnRawElementProvider)(HWND, WPARAM, LPARAM,
                                                            IRawElementProviderSimple*);
 typedef HRESULT(CALLBACK* PFN_UiaRaiseAutomationEvent)(IRawElementProviderSimple*, int);
+typedef HRESULT(WINAPI*  PFN_UiaHostProviderFromHwnd)(HWND, IRawElementProviderSimple**);
 static HMODULE g_uiaMod = nullptr;
 static PFN_UiaReturnRawElementProvider g_pUiaReturn = nullptr;
 static PFN_UiaRaiseAutomationEvent     g_pUiaRaise = nullptr;
+static PFN_UiaHostProviderFromHwnd     g_pUiaHostProvider = nullptr;
 class DdUiaRoot;   // fwd: the two per-window roots (defined below)
 static DdUiaRoot*                      g_duMainRoot = nullptr; // main-window root, event target
 static DdUiaRoot*                      g_duDdRoot  = nullptr;  // dd-window root, event target
@@ -5904,7 +5907,9 @@ static bool UiaEnsure() {
         GetProcAddress(g_uiaMod, "UiaReturnRawElementProvider"));
     g_pUiaRaise = reinterpret_cast<PFN_UiaRaiseAutomationEvent>(
         GetProcAddress(g_uiaMod, "UiaRaiseAutomationEvent"));
-    return g_pUiaReturn && g_pUiaRaise;
+    g_pUiaHostProvider = reinterpret_cast<PFN_UiaHostProviderFromHwnd>(
+        GetProcAddress(g_uiaMod, "UiaHostProviderFromHwnd"));
+    return g_pUiaReturn && g_pUiaRaise && g_pUiaHostProvider;
 }
 
 // Snapshot of the dd state, guarded by g_duCs. UIA clients may call provider
@@ -6306,6 +6311,10 @@ public:
             IRawElementProviderSimple** pRetVal) override {
         if (!pRetVal) return E_POINTER;
         *pRetVal = nullptr;
+        if (g_pUiaHostProvider && ::IsWindow(m_hwnd)) {
+            HRESULT hr = g_pUiaHostProvider(m_hwnd, pRetVal);
+            if (SUCCEEDED(hr) && *pRetVal) (*pRetVal)->AddRef();
+        }
         return S_OK;
     }
 
