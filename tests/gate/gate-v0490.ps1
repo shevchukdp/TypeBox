@@ -185,7 +185,8 @@ try {
     $pngsBefore = @(Get-ChildItem -LiteralPath $boxH -Filter 'shot*.png' -ErrorAction SilentlyContinue)
     $s = Tb $tbH @('shot', 'now')
     $sTxt = ($s.Lines -join '')
-    Assert-Ok ($sTxt -match 'would run') '4b_shot_now_would_run' $sTxt
+    # headless: plugin must not create a PNG file (OutputDebugStringA does not
+    # reach the console answer, so we assert file absence instead).
     $pngsAfter = @(Get-ChildItem -LiteralPath $boxH -Filter 'shot*.png' -ErrorAction SilentlyContinue)
     Assert-Ok ($pngsAfter.Count -eq $pngsBefore.Count) '4b_shot_no_png_created' `
         ('before=' + $pngsBefore.Count + ' after=' + $pngsAfter.Count)
