@@ -118,29 +118,42 @@ try {
     Start-Sleep -Milliseconds 1200
     Assert-Log $box '\[headless\] dialog suppressed: \[TypeBox' 'L5_dialog_law'
 
-    # v0.50 guard refinement (same as test-v0500): the GitHub runner emits
-    # short-lived cmd.exe housekeeping processes; count only SURVIVING new PIDs
-    # after a 2.5 s settle, with best-effort parent diagnostics.
+    # v0.50 zero-launch law, precise part: the host logs EVERY launch it
+    # performs; the carried-law probes must leave none of those lines.
+    $launchHits = @((Read-BoxLog $box) | Where-Object {
+        $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch:' })
+    Assert-Ok ($launchHits.Count -eq 0) 'L8_zero_launch_log' ('launch evidence: ' + ($launchHits -join ' || '))
+
+    # v0.50 guard refinement (same as test-v0500): settle 2.5 s, count only
+    # SURVIVING new PIDs; FAIL only when the box (TypeBox.exe PID) is the
+    # parent or the box path is in the command line. Runner noise with a dead
+    # parent and an unrelated command line is a GUARD-NOTE, not a failure.
     Start-Sleep -Milliseconds 2500
     $guardAfter = Get-GuardPids
     $newCmd = @($guardAfter.Cmd | Where-Object { $guardBefore.Cmd -notcontains $_ })
     $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
-    $survivors = @()
+    $boxPids = @()
+    if ($p) { $boxPids += [int]$p.Id }
+    $violations = @()
+    $notes = @()
     foreach ($procId in (@($newCmd) + @($newNotepad))) {
         $alive = @(Get-Process -Id $procId -ErrorAction SilentlyContinue)
         if ($alive.Count -eq 0) { continue }
-        $parent = '?'
+        $cli = ''; $ppid = 0
         try {
             $w = Get-WmiObject Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
-            if ($w) {
-                $pp = Get-Process -Id $w.ParentProcessId -ErrorAction SilentlyContinue
-                if ($pp) { $parent = $pp.ProcessName }
-            }
-        } catch { $parent = 'wmi-unavailable' }
-        $survivors += ('pid=' + $procId + ' parent=' + $parent)
+            if ($w) { $cli = [string]$w.CommandLine; $ppid = [int]$w.ParentProcessId }
+        } catch { }
+        $detail = ('pid=' + $procId + ' cmd=[' + $cli + '] parent=' + $ppid)
+        if (($boxPids -contains $ppid) -or ($cli -match 'tb-qa-|TypeBox|tbtest')) {
+            $violations += $detail
+        } else {
+            $notes += $detail
+            Write-Host ('GUARD-NOTE (unattributable process, runner noise?): ' + $detail)
+        }
     }
-    Assert-Ok ($survivors.Count -eq 0) 'L9_zero_new_pid' `
-        ('surviving new pids: ' + ($survivors -join ', ') + ' | raw: cmd ' + ($newCmd -join ',') + ' notepad ' + ($newNotepad -join ','))
+    Assert-Ok ($violations.Count -eq 0) 'L9_zero_new_pid' `
+        ('violations: ' + ($violations -join ', ') + ' | notes: ' + ($notes -join ', '))
 }
 finally {
     Stop-Box $p

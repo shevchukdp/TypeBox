@@ -167,32 +167,51 @@ finally {
     Stop-Box $p2
 }
 
-# v0.50 guard refinement: the GitHub Windows runner emits short-lived cmd.exe
-# housekeeping processes (Defender/telemetry) that the strict snapshot guard
-# caught as false positives (tag run 52998931818: one new cmd per suite run,
-# killed by the runner as orphans after the job). A REAL violation - the host
-# or a plugin launching cmd/notepad - leaves a process that outlives the suite;
-# runner noise dies in milliseconds. Settle 2.5 s, then count only SURVIVING
-# new PIDs, with best-effort parent diagnostics in the FAIL detail.
+# v0.50 zero-launch law, precise part: the host logs EVERY launch it performs
+# (alias started / path started / script started / websearch). The color probes
+# must leave none of those lines in the box logs. (The machine-wide PID scan
+# below is the blunt belt-and-suspenders part; the GitHub runner emits
+# unattributable cmd.exe housekeeping that died the strict guard - tag runs
+# 52998931818 and 53010444166 each saw one surviving cmd per suite run with a
+# dead parent and no connection to the box.)
+$launchHits = @()
+foreach ($b in @($box, $box2)) {
+    $launchHits += @((Read-BoxLog $b) | Where-Object {
+        $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch:' })
+}
+Assert-Ok ($launchHits.Count -eq 0) 'zero_launch_log' ('launch evidence: ' + ($launchHits -join ' || '))
+
+# v0.50 guard refinement: settle 2.5 s, then count only SURVIVING new PIDs.
+# A real violation - the host or a plugin launching cmd/notepad - has the box
+# (TypeBox.exe, PID recorded below) as parent or the box path in its command
+# line; that FAILS. Runner noise (dead parent, unrelated command line) is
+# reported as a note and does not break the build.
 Start-Sleep -Milliseconds 2500
 $guardAfter = Get-GuardPids
 $newCmd = @($guardAfter.Cmd | Where-Object { $guardBefore.Cmd -notcontains $_ })
 $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
-$survivors = @()
+$boxPids = @()
+if ($p)  { $boxPids += [int]$p.Id }
+if ($p2) { $boxPids += [int]$p2.Id }
+$violations = @()
+$notes = @()
 foreach ($procId in (@($newCmd) + @($newNotepad))) {
     $alive = @(Get-Process -Id $procId -ErrorAction SilentlyContinue)
     if ($alive.Count -eq 0) { continue }
-    $parent = '?'
+    $cli = ''; $ppid = 0
     try {
         $w = Get-WmiObject Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
-        if ($w) {
-            $pp = Get-Process -Id $w.ParentProcessId -ErrorAction SilentlyContinue
-            if ($pp) { $parent = $pp.ProcessName }
-        }
-    } catch { $parent = 'wmi-unavailable' }
-    $survivors += ('pid=' + $procId + ' parent=' + $parent)
+        if ($w) { $cli = [string]$w.CommandLine; $ppid = [int]$w.ParentProcessId }
+    } catch { }
+    $detail = ('pid=' + $procId + ' cmd=[' + $cli + '] parent=' + $ppid)
+    if (($boxPids -contains $ppid) -or ($cli -match 'tb-qa-|TypeBox|tbtest')) {
+        $violations += $detail
+    } else {
+        $notes += $detail
+        Write-Host ('GUARD-NOTE (unattributable process, runner noise?): ' + $detail)
+    }
 }
-Assert-Ok ($survivors.Count -eq 0) 'zero_new_pid' `
-    ('surviving new pids: ' + ($survivors -join ', ') + ' | raw: cmd ' + ($newCmd -join ',') + ' notepad ' + ($newNotepad -join ','))
+Assert-Ok ($violations.Count -eq 0) 'zero_new_pid' `
+    ('violations: ' + ($violations -join ', ') + ' | notes: ' + ($notes -join ', '))
 
 Summarize-Stand 'test-v0500'
