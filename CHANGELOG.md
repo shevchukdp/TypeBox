@@ -3,6 +3,35 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.50.1] - 2027-01-01
+
+### Для пользователя
+
+«Headless-закон» теперь действует полностью: под `TYPEBOX_HEADLESS=1` (режим автоматизации/CI) TypeBox **ничего не запускает**. В v0.50.0 был закрыт только shell-mode fallback; остальные пути запуска — алиасы, системные алиасы, веб-поиск, сниппеты, URL, почта, файлы и папки, PATH-каталоги, скрипты и stayawake — всё ещё могли что-то открыть. Теперь каждый из них вместо запуска пишет в лог `headless: would run (...)` / `headless: would send (...)`.
+
+На практике: автоматизация, которая гоняет TypeBox в headless-режиме, может безопасно подавать любые строки — ничего не откроется, почтовый клиент не запустится, экран не будет «бодрствовать». Каждая подавленная строка оставляет понятный след в логе, а в Usage/историю не попадает (строка не считается исполненной).
+
+Новых командных слов не добавилось, поведение GUI не изменилось, ABI стабилен.
+
+<details><summary>Технические детали</summary>
+
+- 10 новых гейтов в fallback-цепочке `RunLine` (`src/main.cpp`); каждый возвращает `EXC_NONE` — подавленные строки не попадают в RecordUsage/confetti/историю (прецедент shell-mode-фикса v0.50.0):
+  - `alias` → `headless: would run (alias suppressed): <cmd>`
+  - `sysalias` → `headless: would run (sysalias suppressed): <cmd>`
+  - `websearch` → `headless: would run (websearch suppressed): <name> -> <url>` — гейт стоит ДО строки лога `websearch:`, чтобы zero-launch guard никогда не видел websearch-запись под headless
+  - `snippet` → `headless: would send (snippet suppressed): <word>` — сниппеты шлют ввод (SendInput) в окно за консолью
+  - `url` / `email` → `headless: would run (url|email suppressed): <...>`
+  - `file/folder` → `headless: would run (file suppressed): <path>` — гейт до hygiene-confirm + shell open
+  - `path` → `headless: would run (path suppressed): <candidate>`
+  - `script` → `headless: would run (script suppressed): <word> (<path>)` — гейт до security-confirm + shell open
+  - `stayawake` → `headless: would run (stayawake suppressed): <arg>` — power-команда (SetThreadExecutionState); EXC_NONE даёт строке дойти до shell-mode отказа, ничего не записывается
+- Зеркалит существующий гейт timer-пути (`scheduled: [headless] would run`) и shell-mode-фикс 5f79aac
+- Suite `tests/suites/test-v0501.ps1` (28 asserts, фазы p0–p6: clean boot; alias/sysalias; websearch/snippet; url/email; file/path/script с фикстурами до старта хоста; shell-mode carry + stayawake; guards zero-launch-log / zero-new-PID / no-new-files)
+- Gate `tests/gate/gate-v0501.ps1` + composite `tests/shot-headless.ps1` (release-gate и CI-шот)
+- Известный follow-up: `search add` / `snippet add` пишут INI-конфиг и под headless НЕ гейтятся (класс config-management, намеренно —logged в RESEARCH_PLAN)
+
+</details>
+
 ## [0.50.0] - 2026-12-31
 
 ### Для пользователя

@@ -346,3 +346,16 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] tag v0.50.0
 - [x] RU release body
 - [x] archive + GATES-VERIFIED.txt
+- [x] report
+
+## Phase 8 - v0.50.1 headless law (host-hardening wave)
+
+- [x] 10 RunLine fallback gates in src/main.cpp (alias/sysalias/websearch/snippet/url/email/file/path/script/stayawake) + MinGW -fsyntax-only clean
+- [x] suite test-v0501 (28 asserts, p0-p6 incl. stayawake probe)
+- [x] gate-v0501 (28 asserts, HL1-HL11) + shot-headless (composite contract) — verified ASCII/balance, carried laws identical to green gate-v0500
+- [x] ci-wave v0501 config + VERSION 0.50.1 + RU docs
+- [ ] CI green x2 (push + tag)
+- [ ] tag v0.50.1 + RU release body
+- [ ] release-gate on downloaded bytes (gate-v0501 via gate-v0390 forward)
+- [ ] archive + GATES-VERIFIED.txt
+- [ ] report

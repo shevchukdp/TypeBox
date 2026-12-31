@@ -27,6 +27,7 @@ function Get-WaveConfig {
         'v0480' { return @{ Word = 'uia-provider'; Cmd = ''; Headline = 'uia-provider wave - UIA provider lets screen readers read drop-down rows (prototype)'; Out = 'docs/screenshots/uia-provider.png'; Shot = 'uia-provider' } }
         'v0490' { return @{ Word = 'shot'; Cmd = 'shot now'; Headline = 'shot wave - full-screen screenshot to [Shot] Folder= + clipboard (PNG via gdiplus.dll)'; Out = 'docs/screenshots/shot-v0490.png'; Shot = 'shot' } }
         'v0500' { return @{ Word = 'color'; Cmd = 'color #FF0000'; Headline = 'color wave - screen color picker: pixel under cursor as #RRGGBB + RGB preview'; Out = 'docs/screenshots/shot-color.png'; Shot = 'color' } }
+        'v0501' { return @{ Word = 'headless'; Cmd = ''; Headline = 'headless law wave - every launch fallback refuses under TYPEBOX_HEADLESS=1 with a would-run log'; Out = 'docs/screenshots/shot-headless.png'; Shot = 'headless' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -126,6 +127,11 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # the plugin answer (color #FF0000: RGB(255,0,0)) in the main edit +
     # log evidence (manifest line + /plugdebug segment).
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-color.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'headless') {
+    # v0.50.1 adds no command word: the composite is the console capture with
+    # the /plugdebug roster + headless-law log evidence (a would-run
+    # suppression line produced by a headless probe box).
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-headless.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }
