@@ -313,3 +313,17 @@ cannot be done from inside a live OpenCode session and is the owner's task:
   2026-12-26 (du); `[x]` v0.44.0 release shipped 2026-12-26 (port): all five waves passed
   downloaded-bytes gates (16/16 + waves 20/20, 18/18, 20/20, 21/21, 30/30), archives and
   GATES-VERIFIED.txt in place; Phase 4 remains planned.
+
+## Phase 5 - v0.48.0 UIA provider (phantom removal)
+
+UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — последний пункт «everyone» v0.40 (см. Phase 3, стр. 237–240).
+
+- [x] phantom removal — done: причина найдена и устранена (Fix 8 сделала первую строку entry point — ListItem вместо List корня — и runtime-id префикс-коллизия `{TB,2}` vs `{TB,2,1000+idx}`; фикс: возврат корня как entry point + uniform 3-элементные runtime-id; `UiaHostProviderFromHwnd` в `get_HostRawElementProvider` корня; см. `docs/RESEARCH_PLAN.md` §3.1 и §6).
+- [x] commit fix (CT conditional + remove Fix 8 entry-point hack).
+- [x] CI green x2 + regression + aliases-browse + shot.
+- [x] tag v0.48.0.
+- [x] RU release body.
+- [x] archive (`/home/shdp/content/TypeBox-releases/v0.48.0/` + `GATES-VERIFIED.txt`).
+- [x] report.
+
+Приёмка перед релизом: `docs/ACCESSIBILITY.md` актуальна; `tests/suites/test-v0480.ps1` (30 asserts) зелёный x2; `tests/harness/tbtest.c` (UIA-клиент) читает position / selection / invoke без регрессии `dd-title` geometry.
