@@ -297,9 +297,6 @@ BalloonTips=0
     Tb $tb @('setmain', 'shot now') | Out-Null
     Tb $tb @('mainkey', '13') | Out-Null
     Start-Sleep -Milliseconds 1200
-    if (-not (Wait-LogLine $box 'shot: saved' 8000)) {
-        throw 'the shot: saved line did not appear'
-    }
 
     $mt = Tb $tb @('maintext')
     $mtText = ($mt.Lines -join "`n")
@@ -307,6 +304,7 @@ BalloonTips=0
     if (-not $m.Success) { throw ('maintext parse failed: ' + $mtText) }
     $answer = $m.Groups[1].Value
     if (-not $answer) { throw 'plugin answer is empty in the main edit' }
+    if (-not ($answer -match 'shot: saved')) { throw 'plugin answer does not contain shot: saved: ' + $answer }
 
     # the REAL capture: the TypeBox console showing the plugin answer
     $conPng = Join-Path $capDir 'console-shot.png'
