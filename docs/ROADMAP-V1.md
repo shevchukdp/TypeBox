@@ -151,6 +151,7 @@ Effort S ≈ ≤2 d, M ≤ 1 w (our real cadence: S-hours to days).
 | **v0.45.0** | aliases-browse *(shipped above)* | Settings > Aliases `Browse...` button + native chooser + headless suppression + probe, no new word — **✅ shipped 2026-12-26** | S |
 | **v0.46.0** | everyone *(step 1 — shipped above)* | per-page language override `[Language] Console=ru` (RI3 #222, S) — **✅ shipped 2026-12-27** (19/19 x2, regression 10/10, downloaded-bytes gate) | S |
 | **v0.47.0** | everyone *(step 2 — in flight above)* | font fallback cascade `[Font] Cascade=` (RI3 #217, M): per-codepoint fallback faces on the painted surfaces (drop-down rows, Font studio preview), empty = off (exact old behavior), missing faces named in the log, no registry writes — remaining: UIA provider prototype (ROADMAP #76/RI2 #184, L, time-boxed with decision gate per RESEARCH_PLAN §3.1) | M · L |
+| **v0.49.0** | shot *(screenshot plugin)* | `shot now` — полноэкранный скриншот первичного монитора в PNG в `[Shot] Folder=` + буфер обмена; строка справки `shot`; ET-строки; боковой манифест со словом `shot`; под `TYPEBOX_HEADLESS=1` — `shot: would run`, файл и буфер не трогаются; 25-плагиновый розстр, `audit-words: OK` | S |
 | **v1.0.0** | **platform** | ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0); **Authenticode code signing** — SignPath OSS or Azure Trusted Signing (the v0.35 Defender `Bearfoos.A!ml` FP on the unsigned build is the business case; CI signs the artifact, zip stays canonical); **installer story** — portable zip canonical + `winget` manifest PR + optional `install.ps1` (scoop/choco manifests optional follow-ups, the Wox distribution table); docs site pass (every feature one screenshot, CONFIG completeness audit); E2E matrix run (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade check); `/update` weekly-consent check (typed once); **`/perf` report card green on the §4b budgets**; branding/release-notes polish pass; README comparison table gains CmdPal + Raycast columns | L |
 
 **Ladder invariants:** ≥1 user-visible "screenshot moment" per wave · new words pass
@@ -271,14 +272,14 @@ Post-1.5 parking (v1.6+ candidates, already specced in RI3): Windows OCR `ocr` p
 | `cmdbook` | personal command vault `[CommandVault]` categories + templates + `%s` (network-cmds only if user typed them) | none | ✅ | M | Flow `command-vault` — fits alias culture |
 | `tr` | translate, user endpoint, `[Translate] Enabled=0` default | winhttp | ❌ typed | S/M | v1.3 |
 | `ai` | chat/summarize via user endpoint (Ollama LAN first-class) | winhttp | ❌ typed | M | v1.3 |
-| `shot` | `shot` region capture (crosshair shared with `color`), `shot now` full-screen → PNG to `[Shot] Folder=` + clipboard | gdi32 | ✅ | M | Wox v2.5 screenshot |
+| `shot` | `shot` region capture (crosshair shared with `color`), `shot now` full-screen → PNG to `[Shot] Folder=` + clipboard | gdi32 | ✅ | M | Wox v2.5 screenshot — **shipped v0.49.0** |
 | `snap` | `snap <window> left/right/corners/grid` presets; `snap save/apply <name>` layouts best-effort (window identity is the flake — time-boxed) | user32 | ✅ | M | Wox window layouts / Raycast WM |
 | `marks` | `marks <text>` browser bookmarks: Chrome/Edge `Bookmarks` JSON + Firefox exported `bookmarks.html`, offline read, Enter opens | none | ✅ | M | Wox browser-bookmarks; open-tab jump = UIA stretch, time-boxed |
 | `media` | `media play\|pause\|next\|prev\|vol N`, `media now` track info via SMTC over COM | ole32 | ✅ | M | Wox media-player plugin |
 
 Policy: **one** of these per wave (word-law), headless dry-run for anything with side
 effects, ET rows for discoverability, checklist row count grows with each (currently
-now ships 24 comfortably — re-verify layout at #25+).
+now ships 25 comfortably — re-verify layout at #26+).
 
 ---
 

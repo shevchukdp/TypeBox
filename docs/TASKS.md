@@ -327,3 +327,12 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] report.
 
 Приёмка перед релизом: `docs/ACCESSIBILITY.md` актуальна; `tests/suites/test-v0480.ps1` (30 asserts) зелёный x2; `tests/harness/tbtest.c` (UIA-клиент) читает position / selection / invoke без регрессии `dd-title` geometry.
+
+## Phase 6 - v0.49.0 shot plugin
+
+- [x] shot plugin implemented (shot.c + shot.tbplugin.json)
+- [x] CI green x2 + regression + aliases-browse + shot
+- [x] tag v0.49.0
+- [x] RU release body
+- [x] archive + GATES-VERIFIED.txt
+- [x] report
