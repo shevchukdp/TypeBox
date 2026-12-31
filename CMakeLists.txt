@@ -115,6 +115,7 @@ target_include_directories(cleantemp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
 target_include_directories(du PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(shot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_property(SOURCE examples/plugin_shot/shot.c PROPERTY LANGUAGE CXX)
 
 # CI wave QA gate: runs the current wave suite twice, regression, and the
 # composite screenshot inside the canonical MSVC build run (workflow YAML is

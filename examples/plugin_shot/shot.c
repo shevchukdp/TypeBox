@@ -30,6 +30,13 @@
 #include <string.h>
 #include <time.h>
 
+/* MSVC and MinGW-w64 both place GDI+ types in namespace Gdiplus when
+   compiled as C++; keep C compilation (no namespace) for plain C builds. */
+#ifdef __cplusplus
+using namespace Gdiplus;
+using namespace Gdiplus::DllExports;
+#endif
+
 #define TB_BUILDING_DLL
 #include "typebox_plugin.h"
 
@@ -211,7 +218,11 @@ static char* shot_cmd_now(void) {
     return g_out;
 }
 
-/* ---------------- ABI exports ---------------- */
+/* ---------------- ABI exports ----------------
+   All plugin entry points must keep C linkage (no C++ name mangling) so the
+   host can resolve them by plain names (GetCount, GetString, RunString, …). */
+
+extern "C" {
 
 TB_EXPORT int __cdecl GetCount(void) { return 1; }
 
@@ -276,3 +287,5 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void* unused) {
     if (reason == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(h);
     return TRUE;
 }
+
+} /* extern "C" */
