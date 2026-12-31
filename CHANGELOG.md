@@ -3,6 +3,27 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.49.0] - 2026-12-31
+
+### Для пользователя
+
+Появился новый плагин **shot** — скриншоты экрана одной командой. `shot now` делает снимок всего экрана, сохраняет PNG в папку `[Shot] Folder=` (по умолчанию `Shots\` рядом с программой) и копирует картинку в буфер обмена. Ответ в консоли: `shot: saved <путь> (clipboard)`.
+
+Плагин полностью офлайн: нет сети, нет реестра, только файл и буфер обмена. Под `TYPEBOX_HEADLESS=1` плагин не делает снимок и пишет в лог `would run`.
+
+Новых командных слов кроме `shot` не добавилось, ABI стабилен.
+
+<details><summary>Технические детали</summary>
+
+- Новый пример плагина `examples/plugin_shot/shot.c` + `shot.tbplugin.json` (ABI v1, слово `shot`)
+- `shot` — справка; `shot now` — полноэкранный скриншот (primary monitor), GDI+ BMP→PNG, CF_BITMAP в буфер обмена
+- Имя файла: timestamp `YYYYMMDD_HHMMSS.png`, папка из `[Shot] Folder=` (по умолчанию `Shots\`)
+- Буфер обмена: CF_BITMAP через OpenClipboard/SetClipboardData
+- Под `TYPEBOX_HEADLESS=1`: логирует `shot: would run`, не создаёт файл, не трогает буфер
+- 25-й плагин в розстре (24 существующих + shot), слово `shot` уникально (audit-words: OK)
+
+</details>
+
 ## [0.47.0] - 2026-12-27
 
 ### Font fallback cascade - CJK, Cyrillic and emoji rows no longer tofu when the console font lacks the glyphs

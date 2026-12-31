@@ -89,7 +89,7 @@ endforeach()
 #   size scan - file/byte totals + top-N entries, capped honestly.
 # v0.44.0: port (ROADMAP-V1 #6, plugin ladder wave 5): TCP/UDP owning PID lookup
 #   via GetExtendedTcpTable/GetExtendedUdpTable + guarded kill - headless dry-run.
-foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode cleantemp du port)
+foreach(P cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode cleantemp du port shot)
     string(TOUPPER ${P} PU)
     add_library(${P} SHARED examples/plugin_${P}/${P}.c)
     target_compile_definitions(${P} PRIVATE ${PU}_BUILDING_DLL)
@@ -108,17 +108,19 @@ target_link_libraries(nettools PRIVATE winhttp iphlpapi ws2_32)
 target_link_libraries(off      PRIVATE advapi32 powrprof)
 target_link_libraries(wol      PRIVATE ws2_32)
 target_link_libraries(port     PRIVATE iphlpapi)
+target_link_libraries(shot     PRIVATE gdiplus)
 target_include_directories(cron PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(httpcode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(cleantemp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(du PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(shot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # CI wave QA gate: runs the current wave suite twice, regression, and the
 # composite screenshot inside the canonical MSVC build run (workflow YAML is
 # frozen; the gate lives in the build graph instead). Skipped on local builds.
 if(MSVC AND DEFINED ENV{GITHUB_ACTIONS})
-    set(TB_ROSTER_NAMES calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode cleantemp du port)
+    set(TB_ROSTER_NAMES calc units codec vol cliphist taskman winlist pwgen timer sysmon util note yt weather nettools off todo json wol cron httpcode cleantemp du port shot)
     list(LENGTH TB_ROSTER_NAMES TB_ROSTER_COUNT)
     add_custom_target(wave_qa ALL
         COMMAND powershell -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/ci-wave.ps1"

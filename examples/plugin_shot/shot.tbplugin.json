@@ -1,0 +1,9 @@
+{
+  "name": "shot",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "shot now - full-screen screenshot to [Shot] Folder= + clipboard",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["shot"]
+}

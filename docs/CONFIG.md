@@ -534,6 +534,13 @@ plugin; `<name>_SaveHistory=1|0` — whether its commands go to the history.
 Example: `calc_Load=0` keeps `calc.dll` unloaded until re-enabled. The section is
 rewritten on every OK/Apply (like `[Aliases]`), so keep manual notes elsewhere.
 
+### `[Shot]` — скриншоты (плагин `shot`, v0.49.0)
+| Key | Meaning | Default |
+|---|---|---|
+| `Folder` | папка сохранения скриншотов команды `shot now` (создаётся при первом снимке); относительный путь считается от папки с `TypeBox.exe` | `Shots\` |
+
+Плагин `shot` полностью офлайн: снимок первичного монитора сохраняется как PNG с именем `YYYYMMDD_HHMMSS.png` и копируется в буфер обмена (`CF_BITMAP`). Под `TYPEBOX_HEADLESS=1` снимок не делается — в лог пишется `shot: would run`, файл и буфер обмена не трогаются.
+
 ### `[Sounds]`
 `EnableSounds=1` plus per-execution-type files (TypeAndRun parity):
 `ExecuteInternalSound`, `ExecuteAliasSound`, `ExecuteSysAliasSound`, `ExecuteURLSound`,
