@@ -3627,6 +3627,13 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
     if (g_set.execAliases) {
         if (const Alias* a = FindAliasLayout(word)) {
             std::wstring cmd = ExpandEnv(Substitute(a->action, rest, a->name));
+            // v0.50.1 headless law: NEVER launch under headless - refuse with
+            // a "would run" log (completes the v0.50.0 shell-mode fix; the
+            // timer path already had its own gate, "scheduled: [headless]...").
+            if (g_headless) {
+                LogInfo(L"headless: would run (alias suppressed): " + cmd);
+                return EXC_NONE;
+            }
             // v0.17: an alias that expands to a wiper is still a wiper.
             if (g_set.confirmDanger && LooksDangerous(cmd) &&
                 !ConfirmDangerLine(cmd, mainWnd)) return EXC_NONE;
@@ -3665,6 +3672,11 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
     if (g_set.execAliases && !word.empty() && word[0] == L'~') {
         if (const SysAlias* sa = FindSysAlias(word)) {
             std::wstring cmd = ExpandEnv(Substitute(sa->action, rest));
+            // v0.50.1 headless law: refuse with a "would run" log.
+            if (g_headless) {
+                LogInfo(L"headless: would run (sysalias suppressed): " + cmd);
+                return EXC_NONE;
+            }
             std::wstring prog = FirstWord(cmd);
             std::wstring args = RestWords(cmd);
             SHELLEXECUTEINFOW sei = { sizeof(sei) };
@@ -3715,6 +3727,12 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
             size_t pos = url.find(L"%s");
             std::wstring enc = WebEncode(q);
             if (pos != std::wstring::npos) url.replace(pos, 2, enc); else url += enc;
+            // v0.50.1 headless law: gate BEFORE the "websearch:" log line so
+            // the zero-launch guard never sees a websearch record in headless.
+            if (g_headless) {
+                LogInfo(L"headless: would run (websearch suppressed): " + wname + L" -> " + url);
+                return EXC_NONE;
+            }
             LogInfo(L"websearch: " + wname + L" -> " + url);
             if (!g_set.execWww) { LogInfo(L"websearch: blocked by [Exec] WWW=0"); return EXC_NONE; }
             ShellExecuteW(mainWnd, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -3727,14 +3745,26 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
     // without words expands through the %s engine and lands in the window that
     // was behind the console. Checked AFTER plugins and quicklinks on purpose:
     // text expansion must never shadow a command that could actually run.
-    if (const Snippet* sn = FindSnippet(word))
+    if (const Snippet* sn = FindSnippet(word)) {
+        // v0.50.1 headless law: snippets SEND INPUT to the window behind the
+        // console - never under headless (refuse with a "would send" log).
+        if (g_headless) {
+            LogInfo(L"headless: would send (snippet suppressed): " + word);
+            return EXC_NONE;
+        }
         return RunSnippet(sn, rest, mainWnd);
+    }
 
     // 3) URL
     std::wstring expanded = ExpandEnv(line);
     if (g_set.execWww && LooksLikeUrl(expanded)) {
         std::wstring url = expanded;
         if (_wcsnicmp(url.c_str(), L"www.", 4) == 0) url = L"http://" + url;
+        // v0.50.1 headless law: refuse with a "would run" log.
+        if (g_headless) {
+            LogInfo(L"headless: would run (url suppressed): " + url);
+            return EXC_NONE;
+        }
         ShellExecuteW(mainWnd, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         PlayTypeSound(3);
         return EXC_URL;
@@ -3745,6 +3775,11 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
         std::wstring mail = expanded;
         size_t sp;
         while ((sp = mail.find(L' ')) != std::wstring::npos) mail.replace(sp, 1, L"%20");
+        // v0.50.1 headless law: refuse with a "would run" log.
+        if (g_headless) {
+            LogInfo(L"headless: would run (email suppressed): " + expanded);
+            return EXC_NONE;
+        }
         ShellExecuteW(mainWnd, L"open", (L"mailto:" + mail).c_str(),
                       nullptr, nullptr, SW_SHOWNORMAL);
         PlayTypeSound(4);
@@ -3755,6 +3790,12 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
     if (g_set.execFiles) {
         DWORD attr = GetFileAttributesW(expanded.c_str());
         if (attr != INVALID_FILE_ATTRIBUTES) {
+            // v0.50.1 headless law: gate before the hygiene confirm + shell
+            // open - nothing is launched under headless.
+            if (g_headless) {
+                LogInfo(L"headless: would run (file suppressed): " + expanded);
+                return EXC_NONE;
+            }
             bool dir = (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
             // v0.39: a lying filename gets its anatomy shown before the shell.
             if (g_set.hygiene && !dir) {
@@ -3780,6 +3821,11 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
             for (auto ext : kExts) {
                 std::wstring cand = d + L'\\' + word + ext;
                 if (GetFileAttributesW(cand.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+                // v0.50.1 headless law: refuse with a "would run" log.
+                if (g_headless) {
+                    LogInfo(L"headless: would run (path suppressed): " + cand);
+                    return EXC_NONE;
+                }
                 SHELLEXECUTEINFOW sei = { sizeof(sei) };
                 sei.fMask        = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
                 sei.hwnd         = mainWnd;
@@ -3807,6 +3853,13 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
     if (g_set.execScripts && !word.empty() && !g_scripts.empty() &&
         word.find(L'\\') == std::wstring::npos && word.find(L'/') == std::wstring::npos) {
         if (const ScriptCmd* sc = FindScript(word)) {
+            // v0.50.1 headless law: gate before the security confirms + shell
+            // open - nothing is launched under headless.
+            if (g_headless) {
+                LogInfo(L"headless: would run (script suppressed): " + word +
+                        L" (" + sc->path + L")");
+                return EXC_NONE;
+            }
             if (g_set.confirmSuspicious && LooksSuspicious(rest)) {
                 std::wstring msg = L"TypeBox \u2014 security check\n\nThe arguments to your script look like an encoded payload:\n\n"
                                    + rest + L"\n\nRun it anyway?";
@@ -4293,6 +4346,13 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
     }
 
     if (w == L"stayawake") {
+        // v0.50.1 headless law: power command (SetThreadExecutionState) -
+        // never under headless. EXC_NONE lets the line fall through to the
+        // shell-mode refusal so nothing is recorded as run (no usage/history).
+        if (g_headless) {
+            LogInfo(L"headless: would run (stayawake suppressed): " + rest);
+            return EXC_NONE;
+        }
         if (rest.empty()) {
             if (g_awakeTimer) { KillTimer(mainWnd, g_awakeTimer); g_awakeTimer = 0; }
             SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
