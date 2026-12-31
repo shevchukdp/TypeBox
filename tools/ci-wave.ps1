@@ -25,6 +25,7 @@ function Get-WaveConfig {
         'v0460' { return @{ Word = 'lang-console'; Cmd = ''; Headline = 'lang-console wave - [Language] Console=ru runs the console page in RU while Settings stay EN'; Out = 'docs/screenshots/lang-console.png'; Shot = 'lang-console' } }
         'v0470' { return @{ Word = 'font-cascade'; Cmd = ''; Headline = 'font-cascade wave - [Font] Cascade= renders CJK drop-down rows across fallback faces'; Out = 'docs/screenshots/font-cascade.png'; Shot = 'font-cascade' } }
         'v0480' { return @{ Word = 'uia-provider'; Cmd = ''; Headline = 'uia-provider wave - UIA provider lets screen readers read drop-down rows (prototype)'; Out = 'docs/screenshots/uia-provider.png'; Shot = 'uia-provider' } }
+        'v0490' { return @{ Word = 'shot'; Cmd = 'shot now'; Headline = 'shot wave - full-screen screenshot to [Shot] Folder= + clipboard (PNG via gdiplus.dll)'; Out = 'docs/screenshots/shot-v0490.png'; Shot = 'shot' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
