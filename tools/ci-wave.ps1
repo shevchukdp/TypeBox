@@ -89,7 +89,7 @@ if ((Test-Path -LiteralPath $aliasSuite) -and ($wave -ne 'v0450')) {
     # v0.49: shot plugin - full-screen screenshot to [Shot] Folder= +
     # clipboard. Composite is the real console capture showing the plugin
     # answer + the saved PNG path + log evidence.
-    & powershell -ExecutionPolicy Bypass -File (Join-Path \$RepoRoot 'tests\shot-v0490.ps1') -ExeDir \$BuildDir -TbTest \$tb -Out \$outPath -CaptureDir \$capDir
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     Write-Host 'aliases Browse suite missing, skip'
 }
@@ -121,7 +121,7 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # outside TYPEBOX_HEADLESS) - the shot script owns that box.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-uia-provider.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
-    & powershell -ExecutionPolicy Bypass -File (Join-Path \$RepoRoot 'tests\shot-v0490.ps1') -ExeDir \$BuildDir -TbTest \$tb -Out \$outPath -CaptureDir \$capDir
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }
 if ($LASTEXITCODE -ne 0) { Write-Host ('shot FAILED exit=' + $LASTEXITCODE); $failed = $true }
 
