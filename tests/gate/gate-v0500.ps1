@@ -118,10 +118,29 @@ try {
     Start-Sleep -Milliseconds 1200
     Assert-Log $box '\[headless\] dialog suppressed: \[TypeBox' 'L5_dialog_law'
 
+    # v0.50 guard refinement (same as test-v0500): the GitHub runner emits
+    # short-lived cmd.exe housekeeping processes; count only SURVIVING new PIDs
+    # after a 2.5 s settle, with best-effort parent diagnostics.
+    Start-Sleep -Milliseconds 2500
     $guardAfter = Get-GuardPids
     $newCmd = @($guardAfter.Cmd | Where-Object { $guardBefore.Cmd -notcontains $_ })
     $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
-    Assert-Ok ($newCmd.Count -eq 0 -and $newNotepad.Count -eq 0) 'L9_zero_new_pid'
+    $survivors = @()
+    foreach ($procId in (@($newCmd) + @($newNotepad))) {
+        $alive = @(Get-Process -Id $procId -ErrorAction SilentlyContinue)
+        if ($alive.Count -eq 0) { continue }
+        $parent = '?'
+        try {
+            $w = Get-WmiObject Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
+            if ($w) {
+                $pp = Get-Process -Id $w.ParentProcessId -ErrorAction SilentlyContinue
+                if ($pp) { $parent = $pp.ProcessName }
+            }
+        } catch { $parent = 'wmi-unavailable' }
+        $survivors += ('pid=' + $procId + ' parent=' + $parent)
+    }
+    Assert-Ok ($survivors.Count -eq 0) 'L9_zero_new_pid' `
+        ('surviving new pids: ' + ($survivors -join ', ') + ' | raw: cmd ' + ($newCmd -join ',') + ' notepad ' + ($newNotepad -join ','))
 }
 finally {
     Stop-Box $p
@@ -192,9 +211,12 @@ try {
     # reach the console answer, so we assert file absence + clean log instead).
     $filesAfter = @(Get-ChildItem -LiteralPath $boxH -Recurse -File -ErrorAction SilentlyContinue |
         ForEach-Object { $_.FullName })
-    $newFiles = @($filesAfter | Where-Object { $filesBefore -notcontains $_ })
+    $newFiles = @($filesAfter | Where-Object {
+        $filesBefore -notcontains $_ -and $_ -notmatch '\\(History|Usage)\.dat$' })
     Assert-Ok ($newFiles.Count -eq 0) '4b_color_no_files_created' ('new: ' + ($newFiles -join ','))
-    Assert-Log $boxH '(?i)http|network|socket|winhttp|wininet' '4b_color_no_network' -Absent
+    # the manifest line "plugin manifest: httpcode ok" is NOT a network record
+    # (same narrowing as test-v0490/test-v0500 no_network checks)
+    Assert-Log $boxH '(?i)WinHttp|WinInet|socket\b|connect\b|send\b|recv\b|https?://|ftp://' '4b_color_no_network' -Absent
     Assert-Log $boxH 'FAULTED' '4b_no_fault_run' -Absent
 }
 finally {

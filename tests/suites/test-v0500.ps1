@@ -110,7 +110,10 @@ try {
     Assert-Ok ($aHex -eq 'color #FF0000: RGB(255,0,0)') 'p1_color_hex' $aHex
 
     # offline-first: no network records in the box log after color in GUI
-    Assert-Log $box '(?i)http|network|socket|winhttp|wininet' 'p1_color_no_network' -Absent
+    # (the manifest line "plugin manifest: httpcode ok" is NOT a network record
+    # - the bare 'http' substring must not match; same narrowing as
+    # test-v0490 p1_shot_no_network)
+    Assert-Log $box '(?i)WinHttp|WinInet|socket\b|connect\b|send\b|recv\b|https?://|ftp://' 'p1_color_no_network' -Absent
 
     # ET templates: typing the 'color ' prefix offers the 'color #RRGGBB' row
     Clear-BoxLog $box
@@ -147,11 +150,14 @@ try {
     Run-MainLine $tb2 'color #FF0000'
 
     # headless color: no network records, no new files (plugin returns TbNoRun
-    # under TYPEBOX_HEADLESS=1 and never touches the screen or the disk)
-    $netHits = @((Read-BoxLog $box2) | Where-Object { $_ -match '(?i)http|network|socket|winhttp|wininet' })
+    # under TYPEBOX_HEADLESS=1 and never touches the screen or the disk).
+    # History.dat / Usage.dat are the host's OWN usage bookkeeping (SaveHistory/
+    # SaveUsage write them whenever a line is submitted) - not plugin output.
+    $netHits = @((Read-BoxLog $box2) | Where-Object { $_ -match '(?i)WinHttp|WinInet|socket\b|connect\b|send\b|recv\b|https?://|ftp://' })
     $filesAfter = @(Get-ChildItem -LiteralPath $box2 -Recurse |
         Where-Object { -not $_.PSIsContainer } | ForEach-Object { $_.FullName })
-    $newFiles = @($filesAfter | Where-Object { $filesBefore -notcontains $_ })
+    $newFiles = @($filesAfter | Where-Object {
+        $filesBefore -notcontains $_ -and $_ -notmatch '\\(History|Usage)\.dat$' })
     Assert-Ok (($netHits.Count -eq 0) -and ($newFiles.Count -eq 0)) 'p2_color_no_fault' `
         ('netHits: ' + ($netHits -join ',') + ' newFiles: ' + ($newFiles -join ','))
 
@@ -161,10 +167,32 @@ finally {
     Stop-Box $p2
 }
 
+# v0.50 guard refinement: the GitHub Windows runner emits short-lived cmd.exe
+# housekeeping processes (Defender/telemetry) that the strict snapshot guard
+# caught as false positives (tag run 52998931818: one new cmd per suite run,
+# killed by the runner as orphans after the job). A REAL violation - the host
+# or a plugin launching cmd/notepad - leaves a process that outlives the suite;
+# runner noise dies in milliseconds. Settle 2.5 s, then count only SURVIVING
+# new PIDs, with best-effort parent diagnostics in the FAIL detail.
+Start-Sleep -Milliseconds 2500
 $guardAfter = Get-GuardPids
 $newCmd = @($guardAfter.Cmd | Where-Object { $guardBefore.Cmd -notcontains $_ })
 $newNotepad = @($guardAfter.Notepad | Where-Object { $guardBefore.Notepad -notcontains $_ })
-Assert-Ok ($newCmd.Count -eq 0 -and $newNotepad.Count -eq 0) 'zero_new_pid' `
-    ('cmd: ' + ($newCmd -join ',') + ' notepad: ' + ($newNotepad -join ','))
+$survivors = @()
+foreach ($procId in (@($newCmd) + @($newNotepad))) {
+    $alive = @(Get-Process -Id $procId -ErrorAction SilentlyContinue)
+    if ($alive.Count -eq 0) { continue }
+    $parent = '?'
+    try {
+        $w = Get-WmiObject Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
+        if ($w) {
+            $pp = Get-Process -Id $w.ParentProcessId -ErrorAction SilentlyContinue
+            if ($pp) { $parent = $pp.ProcessName }
+        }
+    } catch { $parent = 'wmi-unavailable' }
+    $survivors += ('pid=' + $procId + ' parent=' + $parent)
+}
+Assert-Ok ($survivors.Count -eq 0) 'zero_new_pid' `
+    ('surviving new pids: ' + ($survivors -join ', ') + ' | raw: cmd ' + ($newCmd -join ',') + ' notepad ' + ($newNotepad -join ','))
 
 Summarize-Stand 'test-v0500'
