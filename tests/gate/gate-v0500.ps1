@@ -65,20 +65,24 @@ $aw = Join-Path $repoRoot 'tools\audit-words.ps1'
 $awOut = & powershell -ExecutionPolicy Bypass -File $aw -RepoRoot $repoRoot
 Assert-Ok ($LASTEXITCODE -eq 0) 'v2_audit_words_ok' (($awOut | Select-Object -First 1))
 
-# inline: 'color' must be claimed by no other plugin source or the host
+# inline: 'color' must be claimed by no other plugin source or the host.
+# CASE-SENSITIVE (-ccontains): the word law is about the exact lowercase word
+# 'color'; PowerShell -contains is case-insensitive and false-positived on the
+# host's pre-existing L"Color" INI section literal (console colors, not a
+# command) - release-gate run 53022866433.
 $colorClaimed = @()
 Get-ChildItem -LiteralPath (Join-Path $repoRoot 'examples') -Directory -Filter 'plugin_*' | ForEach-Object {
     $src = Get-ChildItem -LiteralPath $_.FullName -Filter '*.c' | Select-Object -First 1
     if (-not $src) { return }
     $text = Get-Content -LiteralPath $src.FullName -Raw
     $lits = @([regex]::Matches($text, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-    if ($lits -contains 'color' -and $_.Name -ne 'plugin_color') { $colorClaimed += $_.Name }
+    if ($lits -ccontains 'color' -and $_.Name -ne 'plugin_color') { $colorClaimed += $_.Name }
 }
 $hostSrc = Join-Path $repoRoot 'src\main.cpp'
 if (Test-Path -LiteralPath $hostSrc) {
     $text = Get-Content -LiteralPath $hostSrc -Raw
     $lits = @([regex]::Matches($text, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-    if ($lits -contains 'color') { $colorClaimed += 'host main.cpp' }
+    if ($lits -ccontains 'color') { $colorClaimed += 'host main.cpp' }
 }
 Assert-Ok ($colorClaimed.Count -eq 0) 'v2_color_word_unique' ('claimed by: ' + ($colorClaimed -join ', '))
 
@@ -95,7 +99,9 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Ok (-not (Test-Path -LiteralPath (Join-Path $box 'TypeBox.ini'))) 'L1_fresh_no_ini'
 
-    Assert-LogWait $box 'plugin manifest: color ok \(words=[0-9]+\)' 'L10_manifest_color' 8000
+    # the host appends " author=..." INSIDE the parens when the manifest
+    # declares an author (color.tbplugin.json does) - no closing-paren anchor
+    Assert-LogWait $box 'plugin manifest: color ok \(words=[0-9]+' 'L10_manifest_color' 8000
     Assert-Log $box 'FAULTED|plugin load failed|plugin manifest: .* collides|plugin manifest: .* needs TypeBox' 'L11_clean_boot' -Absent
 
     Tb $tb @('setmain', 'cal') | Out-Null
@@ -104,6 +110,12 @@ try {
     $r = Tb $tb @('dd')
     Assert-Ok (($r.Lines -join '') -match 'dd=vis=\d+\|TypeBoxDropDown\|') 'L2_dd_title'
 
+    # The gate asserted the /plugdebug log line WITHOUT ever typing the line
+    # (release-gate run 53022866433: false FAIL). Type it first; the host logs
+    # "/plugdebug: plugdebug: 26 |  <key> ok <hits>/<avg>ms et <n>/<n>ms c<n> ...".
+    Tb $tb @('setmain', '/plugdebug') | Out-Null
+    Tb $tb @('mainkey', '13') | Out-Null
+    Start-Sleep -Milliseconds 1200
     Assert-Log $box 'plugdebug: 26 \| .+ (ok|idle|FAULT) \d+/\d+ms et \d+/\d+ms' 'L3_plugdebug_prefix'
     Assert-Log $box 'color (ok|idle|FAULT) \d+/\d+ms' 'L3_color_roster_line'
 
@@ -186,19 +198,27 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Log $boxG 'FAULTED' '4a_startup_no_fault' -Absent
 
+    # Typed-line probes: tbtest has NO 'color' command - `tbtest.exe color ...`
+    # just hit its unknown-command branch (release-gate run 53022866433: all
+    # three 4a probes false-FAILED). The proven pattern is setmain + Enter +
+    # read maintext (suite p1, green x2 on these very bytes via gate 5).
+
     # invalid hex -> usage help
-    $h = Tb $tbG @('color', '#ZZZZZZ')
-    $hTxt = ($h.Lines -join '')
+    Tb $tbG @('setmain', 'color #ZZZZZZ') | Out-Null
+    Tb $tbG @('mainkey', '13') | Out-Null
+    $hTxt = Get-BoxText $tbG 'color:'
     Assert-Ok (($hTxt -match 'color:') -and ($hTxt -match 'usage')) '4a_color_help' $hTxt
 
     # hex preview mode -> exact RGB answer
-    $s = Tb $tbG @('color', '#FF0000')
-    $sTxt = ($s.Lines -join '')
+    Tb $tbG @('setmain', 'color #FF0000') | Out-Null
+    Tb $tbG @('mainkey', '13') | Out-Null
+    $sTxt = Get-BoxText $tbG 'RGB\(255,0,0\)'
     Assert-Ok ($sTxt -match 'color #FF0000: RGB\(255,0,0\)') '4a_color_hex' $sTxt
 
     # bare color -> pixel under the cursor
-    $c = Tb $tbG @('color')
-    $cTxt = ($c.Lines -join '')
+    Tb $tbG @('setmain', 'color') | Out-Null
+    Tb $tbG @('mainkey', '13') | Out-Null
+    $cTxt = Get-BoxText $tbG 'at \d+,\d+'
     Assert-Ok ($cTxt -match 'color: #[0-9A-F]{6} \(\d+,\d+,\d+\) at \d+,\d+') '4a_color_cursor' $cTxt
 
     Assert-Log $boxG 'FAULTED' '4a_no_fault_run' -Absent
@@ -218,8 +238,14 @@ try {
     Assert-Log $boxH 'FAULTED' '4b_startup_no_fault' -Absent
     $filesBefore = @(Get-ChildItem -LiteralPath $boxH -Recurse -File -ErrorAction SilentlyContinue |
         ForEach-Object { $_.FullName })
-    $s = Tb $tbH @('color')
-    $s2 = Tb $tbH @('color', '#FF0000')
+    # Typed-line probes (same unknown-tbtest-command bug as 4a): the lines
+    # must actually reach the headless host so the plugin's TbNoRun path and
+    # the shell-mode suppression are really exercised, not bypassed.
+    Tb $tbH @('setmain', 'color') | Out-Null
+    Tb $tbH @('mainkey', '13') | Out-Null
+    Tb $tbH @('setmain', 'color #FF0000') | Out-Null
+    Tb $tbH @('mainkey', '13') | Out-Null
+    Start-Sleep -Milliseconds 800
     # headless: the plugin must not create any file (OutputDebugStringA does not
     # reach the console answer, so we assert file absence + clean log instead).
     $filesAfter = @(Get-ChildItem -LiteralPath $boxH -Recurse -File -ErrorAction SilentlyContinue |
@@ -227,6 +253,9 @@ try {
     $newFiles = @($filesAfter | Where-Object {
         $filesBefore -notcontains $_ -and $_ -notmatch '\\(History|Usage)\.dat$' })
     Assert-Ok ($newFiles.Count -eq 0) '4b_color_no_files_created' ('new: ' + ($newFiles -join ','))
+    # positive evidence: both typed lines reached the headless host and were
+    # suppressed at the shell-mode fallback (headless law, fixed in 5f79aac)
+    Assert-Log $boxH 'headless: would run \(shell mode suppressed\): color' '4b_color_headless_suppressed'
     # the manifest line "plugin manifest: httpcode ok" is NOT a network record
     # (same narrowing as test-v0490/test-v0500 no_network checks)
     Assert-Log $boxH '(?i)WinHttp|WinInet|socket\b|connect\b|send\b|recv\b|https?://|ftp://' '4b_color_no_network' -Absent
