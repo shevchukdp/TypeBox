@@ -85,7 +85,7 @@ if ((Test-Path -LiteralPath $aliasSuite) -and ($wave -ne 'v0450')) {
     if ($LASTEXITCODE -ne 0) { Write-Host ('aliases run 1 FAILED exit=' + $LASTEXITCODE); $failed = $true }
     & powershell -ExecutionPolicy Bypass -File $aliasSuite -ExeDir $BuildDir -TbTest $tb
     if ($LASTEXITCODE -ne 0) { Write-Host ('aliases run 2 FAILED exit=' + $LASTEXITCODE); $failed = $true }
-} elseif (\$cfg.Shot -eq 'shot') {
+} elseif ($cfg.Shot -eq 'shot') {
     # v0.49: shot plugin - full-screen screenshot to [Shot] Folder= +
     # clipboard. Composite is the real console capture showing the plugin
     # answer + the saved PNG path + log evidence.
