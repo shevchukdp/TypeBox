@@ -3853,6 +3853,14 @@ static int RunLine(const std::wstring& line, HWND mainWnd) {
 
     // 5) shell mode ("bash-ish"): cmd.exe /c <line>
     if (g_set.execShell) {
+        // v0.50 headless law: NEVER execute anything under TYPEBOX_HEADLESS=1
+        // (or --headless-tests / [UI] Headless=1) - log "would run" instead.
+        // The v0.50.0 wave suite's zero-new-PID guard caught the leak: a
+        // headless box spawned cmd.exe /c <line> for an unmatched typed line.
+        if (g_headless) {
+            LogInfo(L"headless: would run (shell mode suppressed): " + expanded);
+            return EXC_NONE;
+        }
         // v0.16 (RI2 #168): the only safe Run box — confirm suspicious payloads.
         if (g_set.confirmSuspicious && LooksSuspicious(expanded)) {
             std::wstring msg = L"TypeBox \u2014 security check\n\nThis command looks like an encoded payload or fileless one-liner:\n\n"

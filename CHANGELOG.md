@@ -21,6 +21,7 @@ Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (e
 - Под `TYPEBOX_HEADLESS=1`: экран не читается, пишется `color: would run (headless)`, возвращается TbNoRun()
 - Оффлайн: без сети/реестра/окон; линкуются gdi32 + user32; сборка MinGW + MSVC
 - 26-й плагин в розстре (25 существующих + color)
+- Фикс headless-закона (хост): shell-mode fallback больше НЕ исполняет `cmd.exe /c <line>` под `TYPEBOX_HEADLESS=1` — вместо этого логирует `headless: would run (shell mode suppressed)` (дыру поймал guard wave-suite v0.50.0; `execShell` по умолчанию true, а гейт `g_headless` в fallback отсутствовал)
 
 </details>
 

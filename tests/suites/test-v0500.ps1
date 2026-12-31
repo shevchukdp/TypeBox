@@ -149,6 +149,10 @@ try {
     Run-MainLine $tb2 'color'
     Run-MainLine $tb2 'color #FF0000'
 
+    # v0.50 headless law (host side): the shell-mode fallback must log
+    # "would run (shell mode suppressed)" instead of executing cmd.exe /c
+    Assert-LogWait $box2 'headless: would run \(shell mode suppressed\)' 'p2_headless_shell_suppressed' 4000
+
     # headless color: no network records, no new files (plugin returns TbNoRun
     # under TYPEBOX_HEADLESS=1 and never touches the screen or the disk).
     # History.dat / Usage.dat are the host's OWN usage bookkeeping (SaveHistory/
