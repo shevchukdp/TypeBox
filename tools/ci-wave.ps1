@@ -121,7 +121,7 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # outside TYPEBOX_HEADLESS) - the shot script owns that box.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-uia-provider.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
-    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-wave.ps1') -ExeDir $BuildDir -TbTest $tb -Wave $wave -Word $cfg.Word -Cmd $cfg.Cmd -Headline $cfg.Headline -Out $outPath -CaptureDir $capDir
+    & powershell -ExecutionPolicy Bypass -File (Join-Path \$RepoRoot 'tests\shot-v0490.ps1') -ExeDir \$BuildDir -TbTest \$tb -Out \$outPath -CaptureDir \$capDir
 }
 if ($LASTEXITCODE -ne 0) { Write-Host ('shot FAILED exit=' + $LASTEXITCODE); $failed = $true }
 
