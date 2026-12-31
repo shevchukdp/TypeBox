@@ -26,6 +26,7 @@ function Get-WaveConfig {
         'v0470' { return @{ Word = 'font-cascade'; Cmd = ''; Headline = 'font-cascade wave - [Font] Cascade= renders CJK drop-down rows across fallback faces'; Out = 'docs/screenshots/font-cascade.png'; Shot = 'font-cascade' } }
         'v0480' { return @{ Word = 'uia-provider'; Cmd = ''; Headline = 'uia-provider wave - UIA provider lets screen readers read drop-down rows (prototype)'; Out = 'docs/screenshots/uia-provider.png'; Shot = 'uia-provider' } }
         'v0490' { return @{ Word = 'shot'; Cmd = 'shot now'; Headline = 'shot wave - full-screen screenshot to [Shot] Folder= + clipboard (PNG via gdiplus.dll)'; Out = 'docs/screenshots/shot-v0490.png'; Shot = 'shot' } }
+        'v0500' { return @{ Word = 'color'; Cmd = 'color #FF0000'; Headline = 'color wave - screen color picker: pixel under cursor as #RRGGBB + RGB preview'; Out = 'docs/screenshots/shot-color.png'; Shot = 'color' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -120,6 +121,11 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # evidence. The read-back needs a GUI box (the provider exists only
     # outside TYPEBOX_HEADLESS) - the shot script owns that box.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-uia-provider.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'color') {
+    # v0.50 adds the color word: the composite is the console capture with
+    # the plugin answer (color #FF0000: RGB(255,0,0)) in the main edit +
+    # log evidence (manifest line + /plugdebug segment).
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-color.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }

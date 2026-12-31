@@ -541,6 +541,10 @@ rewritten on every OK/Apply (like `[Aliases]`), so keep manual notes elsewhere.
 
 Плагин `shot` полностью офлайн: снимок первичного монитора сохраняется как PNG с именем `YYYYMMDD_HHMMSS.png` и копируется в буфер обмена (`CF_BITMAP`). Под `TYPEBOX_HEADLESS=1` снимок не делается — в лог пишется `shot: would run`, файл и буфер обмена не трогаются.
 
+### Плагин `color` — без настроек (v0.50.0)
+
+У плагина `color` нет собственных ключей INI. Плагин полностью офлайн: команда `color` читает пиксель под курсором (GetCursorPos + GetPixel) и отвечает `color: #RRGGBB (R,G,B) at X,Y`, команда `color #RRGGBB` отвечает чипсом `color #RRGGBB: RGB(R,G,B)`. Под `TYPEBOX_HEADLESS=1` экран не читается — пишется `color: would run (headless)`.
+
 ### `[Sounds]`
 `EnableSounds=1` plus per-execution-type files (TypeAndRun parity):
 `ExecuteInternalSound`, `ExecuteAliasSound`, `ExecuteSysAliasSound`, `ExecuteURLSound`,

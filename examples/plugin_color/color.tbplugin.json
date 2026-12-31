@@ -1,0 +1,9 @@
+{
+  "name": "color",
+  "version": "1.0",
+  "author": "TypeBox examples",
+  "description": "color - screen color picker (hex + RGB) from cursor position",
+  "homepage": "https://github.com/shevchukdp/TypeBox",
+  "hostmin": "0.36.0",
+  "words": ["color"]
+}

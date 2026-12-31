@@ -3,6 +3,27 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.50.0] - 2026-12-31
+
+### Для пользователя
+
+Появился новый плагин **color** — цвет пикселя под курсором одной командой. `color` (без аргументов) читает пиксель под курсором мыши и отвечает `color: #RRGGBB (R,G,B) at X,Y`. `color #RRGGBB` (или `color RRGGBB`) отвечает чипсом цвета `color #RRGGBB: RGB(R,G,B)`; неверный hex отвечает справкой `color: usage: color | color #RRGGBB`.
+
+Плагин полностью офлайн: только чтение экрана (GetCursorPos + GetPixel), нет сети, нет реестра, нет окон. Под `TYPEBOX_HEADLESS=1` плагин не читает экран и пишет `color: would run (headless)`.
+
+Новых командных слов кроме `color` не добавилось, ABI стабилен.
+
+<details><summary>Технические детали</summary>
+
+- Новый пример плагина `examples/plugin_color/color.c` + `color.tbplugin.json` (ABI v1, слово `color`)
+- `color` — пиксель под курсором: GetCursorPos + GetDC(NULL) + GetPixel, ответ `color: #RRGGBB (R,G,B) at X,Y`
+- `color #RRGGBB` / `color RRGGBB` — чипс цвета: `color #RRGGBB: RGB(R,G,B)`; неверный hex — `color: usage: color | color #RRGGBB`
+- Под `TYPEBOX_HEADLESS=1`: экран не читается, пишется `color: would run (headless)`, возвращается TbNoRun()
+- Оффлайн: без сети/реестра/окон; линкуются gdi32 + user32; сборка MinGW + MSVC
+- 26-й плагин в розстре (25 существующих + color)
+
+</details>
+
 ## [0.49.0] - 2026-12-31
 
 ### Для пользователя
