@@ -339,10 +339,10 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 
 ## Phase 7 - v0.50.0 color plugin
 
-- [ ] color plugin implemented (color.c + color.tbplugin.json)
-- [ ] suite test-v0500 green x2
-- [ ] gate-v0500 green
-- [ ] composite shot-color
-- [ ] tag v0.50.0
-- [ ] RU release body
-- [ ] archive + GATES-VERIFIED.txt
+- [x] color plugin implemented (color.c + color.tbplugin.json)
+- [x] suite test-v0500 green x2
+- [x] gate-v0500 green
+- [x] composite shot-color
+- [x] tag v0.50.0
+- [x] RU release body
+- [x] archive + GATES-VERIFIED.txt
