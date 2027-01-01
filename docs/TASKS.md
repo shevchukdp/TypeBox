@@ -354,8 +354,8 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] suite test-v0501 (28 asserts, p0-p6 incl. stayawake probe)
 - [x] gate-v0501 (28 asserts, HL1-HL11) + shot-headless (composite contract) — verified ASCII/balance, carried laws identical to green gate-v0500
 - [x] ci-wave v0501 config + VERSION 0.50.1 + RU docs
-- [ ] CI green x2 (push + tag)
-- [ ] tag v0.50.1 + RU release body
-- [ ] release-gate on downloaded bytes (gate-v0501 via gate-v0390 forward)
-- [ ] archive + GATES-VERIFIED.txt
-- [ ] report
+- [x] CI green x2 (push 53067979062 + tag 53071143445; two test-script-only fix cycles 53051749128/53059931694, product green throughout)
+- [x] tag v0.50.1 on 2d0812d + RU release body (release id 506024949, patched)
+- [x] release-gate on downloaded bytes (run 53073010683: gate-v0501 28/28, wave suite on bytes 28/28, digest MATCH 04980abb...)
+- [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.50.1/`: zip 2600273 B, 61 entries, 26 DLLs)
+- [x] report
