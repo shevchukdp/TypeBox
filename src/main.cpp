@@ -2913,7 +2913,8 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             L"Up/Down browse history, Esc hides, Ctrl+Z restores the last command.\n"
             L"Ctrl+R searches your command history: type to filter, Enter runs the match,\n"
             L"another Ctrl+R cycles, Esc restores the line you were typing.\n"
-            L"Shift+Enter kills the process started by the last alias.\n\n";
+            L"Shift+Enter kills the process started by the last alias.\n"
+            L"Ctrl+Enter runs the line but keeps the console open.\n\n";
         msg += std::wstring(Lc(STR_HELP_HEAD)) + L"\n"
             L"/about /checkconfig /config /exit /help /hide /homedir\n"
             L"/inidir /inifiles /load /reread /settings /show /unload /welcome\n"
@@ -3618,6 +3619,13 @@ static bool HistoryAllows(ExecType t) {
 // URLs/emails/quicklinks deliberately stay at user level — runas on a mailto
 // handler is meaningless.
 static bool g_elevateNext = false;
+
+// v0.53 (parking lot): Ctrl+Enter keep-open mode - one-shot flag set by the
+// Enter handler when Ctrl is held, consumed at the top of Submit: the line
+// runs exactly like Enter, but the launch path keeps the console visible for
+// the next line instead of HideBox. The auto-hide timer (if enabled) still
+// applies to idle time; typing kills it anyway (the WM_CHAR guard).
+static bool g_keepOpenNext = false;
 
 static bool SuSplit(const std::wstring& line, std::wstring& rest) {
     std::wstring t = Trim(line);
@@ -4378,6 +4386,7 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         std::wstring ans;
         ans += L"hotkeys: summon " + HotkeyText(g_hotkey) + L" " + g_hkModeText +
                L" | Alt+1..9 pick row | Enter run, Shift+Enter kills last alias"
+               L" | Ctrl+Enter keep-open"
                L" | Tab accept row / complete | Esc close list, then hide"
                L" | Up/Down rows or history | Home/End first/last row"
                L" | End or Right accept ghost | Ctrl+S star row"
@@ -5227,6 +5236,11 @@ static void MaybeWriteStarterIni(bool force) {
 }
 
 static void Submit(HWND mainWnd) {
+    // v0.53: consume the keep-open one-shot FIRST - every Submit exit path
+    // (empty line, plugin answer, internal answer, bare su) must clear it so
+    // a leaked flag can never make a later plain Enter stay open.
+    bool keepOpen = g_keepOpenNext;
+    g_keepOpenNext = false;
     std::wstring line = GetEditText(g_edit);
     if (line.empty()) return;
     DdClose();
@@ -5279,6 +5293,11 @@ static void Submit(HWND mainWnd) {
         return;                               // console stays open, text selected
     }
     SetWindowTextW(g_edit, L"");
+    if (keepOpen) {                           // v0.53: Ctrl+Enter keep-open mode
+        ResetET();                            // the line is gone; the caret list too
+        LogInfo(L"Ctrl+Enter: keep-open mode (console stays visible)");
+        return;                               // console stays open for the next line
+    }
     HideBox(mainWnd);
 }
 
@@ -6921,8 +6940,14 @@ static LRESULT CALLBACK DropDownProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 // Replace the caret word with the selected candidate; run=true submits too.
 static void DdPick(bool run) {
-    if (!g_edit || g_ddSel < 0 || g_ddSel >= (int)g_ddItems.size() || !g_ddOwner) return;
-    if (DdIsHdr(g_ddSel)) return;                // v0.35: headers are decoration
+    // v0.53: clear the keep-open one-shot on EVERY early return - a Ctrl+Enter
+    // that never reaches Submit (header row, stale selection) must not leak
+    // the flag into the next plain Enter.
+    if (!g_edit || g_ddSel < 0 || g_ddSel >= (int)g_ddItems.size() || !g_ddOwner) {
+        g_keepOpenNext = false;
+        return;
+    }
+    if (DdIsHdr(g_ddSel)) { g_keepOpenNext = false; return; }  // v0.35: headers are decoration
     // v0.32: "≈ candidate" spell rows carry their real text in g_ddSub.
     std::wstring item = (g_ddSel < (int)g_ddSub.size()) ? g_ddSub[g_ddSel]
                                                         : g_ddItems[g_ddSel];
@@ -9419,6 +9444,14 @@ static LRESULT CALLBACK EditProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
                 return 0;
             }
             if (shift) { LogInfo(L"Shift+Enter: no running alias process to kill"); return 0; }
+            // v0.53 (parking lot): Ctrl+Enter = keep-open mode - the line runs
+            // exactly like Enter, Submit just skips the HideBox at the end.
+            // Under headless lParam is the authority (tbtest posts the MK_CONTROL
+            // bit; GetKeyState would read the human's live keyboard - the same
+            // trap as Shift+Enter above).
+            bool keep = (GET_KEYSTATE_WPARAM(lp) & MK_CONTROL) != 0 ||
+                        (!g_headless && (GetKeyState(VK_CONTROL) & 0x8000) != 0);
+            if (keep) g_keepOpenNext = true;
             if (DdVisible() && g_ddSel >= 0 && g_ddSelKb) { DdPick(true); return 0; }  // run selected row
             Submit(mainWnd);  return 0;
         }
