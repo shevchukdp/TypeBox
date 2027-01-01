@@ -28,6 +28,7 @@ function Get-WaveConfig {
         'v0490' { return @{ Word = 'shot'; Cmd = 'shot now'; Headline = 'shot wave - full-screen screenshot to [Shot] Folder= + clipboard (PNG via gdiplus.dll)'; Out = 'docs/screenshots/shot-v0490.png'; Shot = 'shot' } }
         'v0500' { return @{ Word = 'color'; Cmd = 'color #FF0000'; Headline = 'color wave - screen color picker: pixel under cursor as #RRGGBB + RGB preview'; Out = 'docs/screenshots/shot-color.png'; Shot = 'color' } }
         'v0501' { return @{ Word = 'headless'; Cmd = ''; Headline = 'headless law wave - every launch fallback refuses under TYPEBOX_HEADLESS=1 with a would-run log'; Out = 'docs/screenshots/shot-headless.png'; Shot = 'headless' } }
+        'v0510' { return @{ Word = 'perf'; Cmd = '/perf'; Headline = 'perf wave - /perf report card: startup timings, working set, ET p50/p95, dropdown paint; 6 hard gates + --perf CI self-test'; Out = 'docs/screenshots/shot-perf.png'; Shot = 'perf' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -132,6 +133,11 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # the /plugdebug roster + headless-law log evidence (a would-run
     # suppression line produced by a headless probe box).
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-headless.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'perf') {
+    # v0.51 adds the internal /perf command (no bare word - the word law is
+    # untouched): the composite is the console capture with the flattened
+    # report card + log evidence (boot line + /perf verdict line).
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-perf.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }

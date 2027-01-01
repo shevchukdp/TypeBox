@@ -359,3 +359,15 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] release-gate on downloaded bytes (run 53073010683: gate-v0501 28/28, wave suite on bytes 28/28, digest MATCH 04980abb...)
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.50.1/`: zip 2600273 B, 61 entries, 26 DLLs)
 - [x] report
+
+## Phase 9 - v0.51.0 perf report card (wave toward v1.0.0 "/perf green on §4b")
+
+- [x] perf core in src/main.cpp: QPC timers, ET sample pool in PluginEtRows, PerfCollect/PerfFormat (6 gates), cache-defeating ET cycles, memory-DC dropdown paint measurement, `--perf` self-test (stdout + exit 0/1), `/perf` internal command, psapi link — MinGW -fsyntax-only clean (5f8b26d)
+- [x] ci-wave v0510 config (Word='perf', Shot='perf') + VERSION 0.51.0 + RU docs
+- [ ] suite test-v0510 (--perf stdout parse + thresholds, /perf line, headless-law guards)
+- [ ] gate-v0510 (version pin 0.51.0, roster 26, carried laws verbatim, P1-P6 perf laws, wave suite on bytes, baseline.perf informational) + shot-perf composite
+- [ ] CI green x2 (push + tag)
+- [ ] tag v0.51.0 + RU release body (Highlights first)
+- [ ] release-gate on downloaded bytes (gate-v0510 via gate-v0390 forward)
+- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.51.0/`)
+- [ ] report + RESEARCH_PLAN row

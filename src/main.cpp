@@ -3359,8 +3359,8 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         // --perf (20 warm + 80 growth cycles, 3 paint frames) so typing it
         // never freezes the console; the flattened block rides the line (the
         // /help headless law) and the verdict rides the log.
-        PerfCard c = PerfCollect(mainWnd, 20, 80, 3);
-        std::wstring report = PerfFormat(c);
+        PerfCard pc = PerfCollect(mainWnd, 20, 80, 3);
+        std::wstring report = PerfFormat(pc);
         std::wstring one = report;
         for (auto& ch : one) if (ch == L'\n') ch = L' ';
         LogInfo(L"/perf: " + one);
