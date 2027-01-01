@@ -371,4 +371,4 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] release-gate on downloaded bytes (run 53095970611: gate-v0510 37/37, wave suite on bytes 30/30, digest MATCH e9201e45...)
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.51.0/`: zip 2611058 B, 61 entries, 26 DLLs)
 - [x] report + RESEARCH_PLAN row
-- [ ] baseline.perf seed (gate prints card values always -> first gate run seeds the file; informational trend tracking)
+- [x] baseline.perf seed (gate-v0510 always prints card values; seeded from gate run 53099482971: plugins_load=13, ws_warm=17 MB of the 40 MB §4b budget, growth=0, et_p50/p95=0, dropdown_redraw=0 — informational trend tracking)

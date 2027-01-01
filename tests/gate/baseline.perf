@@ -1,0 +1,13 @@
+# baseline.perf - v0.51.0 perf report card baseline (informational trend tracking)
+# Source: release-gate run 53099482971 (gate-v0510 37/37 on downloaded release
+# bytes of v0.51.0, GitHub Actions windows-latest runner, 2027-01-01).
+# The gate NEVER fails on these values - they are the reference point for
+# later waves: a metric drifting up by multiples across waves means a
+# regression the absolute thresholds (plugins_load<=100, ws_warm<40,
+# ws_growth<2, et_p95<=16, dropdown_redraw<=5) are too coarse to catch.
+plugins_load=13
+working_set_warm=17
+working_set_growth=0
+et_p50=0
+et_p95=0
+dropdown_redraw=0
