@@ -3,7 +3,8 @@
 Rules that never change between waves. They are enforced by tests/gates, not by
 trust. Companion docs: [VERSIONING.md](VERSIONING.md), [RELEASE.md](RELEASE.md),
 [TASKS.md](TASKS.md), [HANDOFF-2026-12-21.md](HANDOFF-2026-12-21.md),
-[PLAYBOOK-AI-DEV.md](PLAYBOOK-AI-DEV.md).
+[PLAYBOOK-AI-DEV.md](PLAYBOOK-AI-DEV.md),
+[DEV-RELEASE-GUIDE.md](DEV-RELEASE-GUIDE.md).
 
 ---
 

@@ -96,7 +96,10 @@ start with:
 5. [`docs/RESEARCH_PLAN.md`](docs/RESEARCH_PLAN.md) - open questions and findings log;
 6. [`docs/PLAYBOOK-AI-DEV.md`](docs/PLAYBOOK-AI-DEV.md) and
    [`docs/CROSS-MACHINE-COLLABORATION.md`](docs/CROSS-MACHINE-COLLABORATION.md) -
-   process contracts.
+   process contracts;
+7. [`docs/DEV-RELEASE-GUIDE.md`](docs/DEV-RELEASE-GUIDE.md) - operational
+   workflow: what to plan / check / clarify per phase (UI verification, i18n
+   column audit, distribution audit, stop-and-ask points).
 
 Git is the only sync layer: if it is not committed and pushed, it does not exist for
 the other machine. Never commit tokens; use `$env:GH_PAT`.

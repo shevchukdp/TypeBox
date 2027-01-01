@@ -5235,6 +5235,73 @@ static void MaybeWriteStarterIni(bool force) {
     LogInfo(L"onboarding: starter INI written (aliases: wiki, note)");
 }
 
+// v0.54: track path-based commands to suggest alias creation when frequent.
+struct PathUseRec { int count = 0; long long last = 0; std::wstring suggestedAlias; };
+static std::map<std::wstring, PathUseRec> g_pathUse; // key: lower full path/command
+
+static std::wstring ExeNameFromPath(const std::wstring& path) {
+    // Extract filename without extension from a path
+    size_t slash = path.find_last_of(L"\\/");
+    std::wstring name = (slash != std::wstring::npos) ? path.substr(slash + 1) : path;
+    size_t dot = name.find_last_of(L'.');
+    if (dot != std::wstring::npos) name = name.substr(0, dot);
+    // Sanitize for alias name: alnum, _, - only
+    std::wstring clean;
+    for (wchar_t ch : name) if (iswalnum(ch) || ch == L'_' || ch == L'-') clean += ch;
+    return clean.empty() ? L"alias" : clean;
+}
+
+static bool IsPathLikeCommand(const std::wstring& line) {
+    // Heuristic: contains a path separator, or ends with known executable extension
+    std::wstring t = Trim(line);
+    if (t.empty()) return false;
+    // Remove quotes if present
+    if (t.size() >= 2 && t[0] == L'"' && t[t.size() - 1] == L'"') t = t.substr(1, t.size() - 2);
+    // Check for path separator
+    if (t.find(L'\\') != std::wstring::npos || t.find(L'/') != std::wstring::npos) return true;
+    // Check for known extensions
+    static const wchar_t* exts[] = { L".exe", L".bat", L".cmd", L".com", L".lnk", L".msi" };
+    for (const wchar_t* ext : exts) {
+        size_t extLen = wcslen(ext);
+        if (t.size() >= extLen && _wcsicmp(t.c_str() + t.size() - extLen, ext) == 0) return true;
+    }
+    return false;
+}
+
+static void TrackPathUse(const std::wstring& line, HWND mainWnd) {
+    // v0.54: human-only UX nicety - a no-op under headless so suites never see
+    // an unexpected suggestion answer (the counter is per-session anyway).
+    if (g_headless) return;
+    if (!IsPathLikeCommand(line)) return;
+    std::wstring key = Lower(Trim(line));
+    PathUseRec& r = g_pathUse[key];
+    r.count += 1;
+    r.last = (long long)time(nullptr);
+    const int ALIAS_THRESHOLD = 5;
+    if (r.count == ALIAS_THRESHOLD && r.suggestedAlias.empty()) {
+        // First time hitting threshold: generate a suggested alias name
+        r.suggestedAlias = ExeNameFromPath(key);
+        // Avoid collision with existing aliases
+        std::wstring base = r.suggestedAlias;
+        int suffix = 1;
+        while (true) {
+            bool exists = false;
+            for (auto& a : g_aliases) if (_wcsicmp(a.name.c_str(), r.suggestedAlias.c_str()) == 0) { exists = true; break; }
+            if (!exists) break;
+            r.suggestedAlias = base + std::to_wstring(suffix++);
+        }
+        // Show suggestion in the console. Point at the Aliases settings page
+        // (always available) - aliases have no CLI `add` verb, so do NOT echo a
+        // fake command; the name is pre-derived to save typing. (Hardcoded UA
+        // for now - i18n key is a follow-up.)
+        std::wstring msg = L"💡 Часто запускаєте «" + key + L"» (" + std::to_wstring(r.count) + L" разів). "
+                         + L"Запропонований алиас: «" + r.suggestedAlias + L"». Створіть його в "
+                         + L"Параметри → Псевдоніми (або ПКМ у консолі → «Створити псевдонім із рядка»).";
+        ShowAnswer(mainWnd, msg);
+        LogInfo(L"alias suggestion: " + key + L" -> " + r.suggestedAlias);
+    }
+}
+
 static void Submit(HWND mainWnd) {
     // v0.53: consume the keep-open one-shot FIRST - every Submit exit path
     // (empty line, plugin answer, internal answer, bare su) must clear it so
@@ -5271,6 +5338,7 @@ static void Submit(HWND mainWnd) {
     ExecType t = (ExecType)RunLine(run, mainWnd);
     g_elevateNext = false;
     if (t != EXC_NONE) RecordUsage(run);   // v0.17 frecency (independent of history rules)
+    if (t != EXC_NONE) TrackPathUse(line, mainWnd); // v0.54: suggest alias for frequent paths
     if (t != EXC_NONE && g_firstRun) {     // v0.38: the launch signal, exactly once
         StartConfetti(mainWnd);
         g_firstRun = false;
@@ -7286,7 +7354,8 @@ static void ShowTrayMenu(HWND hWnd) {
 // by ID in WM_COMMAND (they arrive even if TrackPopupMenu is still pumping).
 enum { IDCT_UNDO = 9101, IDCT_CUT, IDCT_COPY, IDCT_PASTE, IDCT_SELALL,
        IDCT_SETTINGS, IDCT_ALIASES, IDCT_PLUGINS, IDCT_THEME, IDCT_LANG,
-       IDCT_RELOAD, IDCT_INIDIR, IDCT_ABOUT, IDCT_HELP, IDCT_HIDE, IDCT_EXIT };
+       IDCT_RELOAD, IDCT_INIDIR, IDCT_ABOUT, IDCT_HELP, IDCT_HIDE, IDCT_EXIT,
+       IDCT_ALIAS_FROM_LINE };
 
 static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     HMENU menu = CreatePopupMenu();
@@ -7299,6 +7368,7 @@ static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     AppendMenuW(menu, MF_STRING, IDCT_SETTINGS, Lc(STR_CTX_SETTINGS));
     AppendMenuW(menu, MF_STRING, IDCT_ALIASES,  Lc(STR_CTX_ALIASES));
     AppendMenuW(menu, MF_STRING, IDCT_PLUGINS,  Lc(STR_CTX_PLUGINS));
+    AppendMenuW(menu, MF_STRING, IDCT_ALIAS_FROM_LINE, Lc(STR_CTX_ALIAS_FROM_LINE));
     AppendMenuW(menu, MF_STRING, IDCT_THEME,    Lc(STR_CTX_THEME));
     AppendMenuW(menu, MF_STRING, IDCT_LANG,     Lc(STR_CTX_LANG));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -7561,16 +7631,24 @@ static HWND MkOn(HWND host, const wchar_t* cls, const wchar_t* text, DWORD style
                  int x, int y, int w, int h) {
     // v0.29: every caller speaks 96-logical px; this one place scales them to
     // the settings dialog's dpi (the only host Mk* builds into).
+    // v0.53: ensure controls participate in dialog tab navigation (IsDialogMessage).
     int sx = Sc(g_setDpi, x), sy = Sc(g_setDpi, y);
     int sw = Sc(g_setDpi, w), sh = Sc(g_setDpi, h);
-    HWND c = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+    HWND c = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | style,
                              sx, sy, sw, sh, host, nullptr,
                              (HINSTANCE)(LONG_PTR)GetWindowLongPtrW(host, GWLP_HINSTANCE), nullptr);
     SendMessageW(c, WM_SETFONT, (WPARAM)g_uiFont, TRUE);
     return c;
 }
 static HWND MkLabel(HWND host, const wchar_t* t, int x, int y, int w = 150) {
-    return MkOn(host, L"STATIC", t, SS_LEFT, x, y, w, 18);
+    // Labels (static controls) should not be in the tab order
+    int sx = Sc(g_setDpi, x), sy = Sc(g_setDpi, y);
+    int sw = Sc(g_setDpi, w), sh = Sc(g_setDpi, 18);
+    HWND c = CreateWindowExW(0, L"STATIC", t, WS_CHILD | WS_VISIBLE | SS_LEFT,
+                             sx, sy, sw, sh, host, nullptr,
+                             (HINSTANCE)(LONG_PTR)GetWindowLongPtrW(host, GWLP_HINSTANCE), nullptr);
+    SendMessageW(c, WM_SETFONT, (WPARAM)g_uiFont, TRUE);
+    return c;
 }
 static HWND MkCheck(HWND host, const wchar_t* t, int x, int y, int w) {
     return MkOn(host, L"BUTTON", t, BS_AUTOCHECKBOX, x, y, w, 20);
@@ -8609,8 +8687,22 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     int sy = GetPrivateProfileIntW(L"Coordinates", L"SettingsY", -1, g_iniPath.c_str());
     if (sx < 0) sx = (wa.right - W) / 2;
     if (sy < 0) sy = (wa.bottom - H) / 2;
+    // v0.54: clamp into the work area so a stale saved position (monitor /
+    // DPI change) can never push the OK/Apply/Cancel row off-screen - the
+    // "buttons not clickable / window shifted" report. A dialog larger than
+    // the work area is top/left-aligned instead of driven negative.
+    {
+        int sw = Sc(g_setDpi, W), sh = Sc(g_setDpi, H);
+        int maxX = wa.right - sw, maxY = wa.bottom - sh;
+        if (maxX < wa.left) maxX = wa.left;
+        if (maxY < wa.top)  maxY = wa.top;
+        if (sx < wa.left) sx = wa.left;
+        if (sx > maxX)  sx = maxX;
+        if (sy < wa.top)  sy = wa.top;
+        if (sy > maxY)  sy = maxY;
+    }
 
-    g_setWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
+    g_setWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_TOPMOST | WS_EX_CONTROLPARENT,
         L"TypeBoxSettings", (std::wstring(L(STR_DLG_TITLE)) + L" — " + WVersion()).c_str(),
         WS_CAPTION | WS_SYSMENU, sx, sy, Sc(g_setDpi, W), Sc(g_setDpi, H), mainWnd, nullptr, hInst, nullptr);
 
@@ -8626,7 +8718,7 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     SendMessageW(g_setList, LB_SETCURSEL, startPage, 0);
 
     for (int i = 0; i < PG_COUNT; ++i) {
-        g_setPage[i] = CreateWindowExW(0, L"TypeBoxPage", L"",
+        g_setPage[i] = CreateWindowExW(WS_EX_CONTROLPARENT, L"TypeBoxPage", L"",
             WS_CHILD | WS_CLIPCHILDREN, Sc(g_setDpi, 156), Sc(g_setDpi, 8),
             Sc(g_setDpi, 470), Sc(g_setDpi, 440), g_setWnd, nullptr, hInst, nullptr);
         SendMessageW(g_setPage[i], WM_SETFONT, (WPARAM)g_uiFont, TRUE);
@@ -10161,6 +10253,41 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
             case IDCT_SELALL:   SendMessageW(g_edit, EM_SETSEL, 0, -1);     break;
             case IDCT_SETTINGS: OpenSettings(hWnd, PG_APPEAR);              break;
             case IDCT_ALIASES:  OpenSettings(hWnd, PG_ALIASES);             break;
+            case IDCT_ALIAS_FROM_LINE: {
+                // Create alias from current console line: use the typed path as action,
+                // derive alias name from the executable filename.
+                int len = GetWindowTextLengthW(g_edit);
+                if (len > 0) {
+                    std::wstring line(len, L'\0');
+                    GetWindowTextW(g_edit, &line[0], len + 1);
+                    std::wstring t = Trim(line);
+                    if (!t.empty()) {
+                        // Remove quotes if present
+                        if (t.size() >= 2 && t[0] == L'"' && t[t.size() - 1] == L'"') t = t.substr(1, t.size() - 2);
+                        // Derive alias name from the path
+                        std::wstring name = ExeNameFromPath(t);
+                        // Avoid collision
+                        std::wstring base = name;
+                        int suffix = 1;
+                        while (true) {
+                            bool exists = false;
+                            for (auto& a : g_aliases) if (_wcsicmp(a.name.c_str(), name.c_str()) == 0) { exists = true; break; }
+                            if (!exists) break;
+                            name = base + std::to_wstring(suffix++);
+                        }
+                        // Open settings at aliases page and pre-fill
+                        OpenSettings(hWnd, PG_ALIASES);
+                        // The AliasesEditRow will be called when the new row is added
+                        // We'll add the new alias to draft and edit it
+                        g_draftAliases.push_back({name, t, L"", SW_SHOWNORMAL});
+                        g_aliasSel = (int)g_draftAliases.size() - 1;
+                        AliasesFillList();
+                        SendMessageW(g_alLb, LB_SETCURSEL, g_aliasSel, 0);
+                        AliasesEditRow(g_aliasSel);
+                    }
+                }
+                break;
+            }
             case IDCT_PLUGINS:  OpenSettings(hWnd, PG_PLUGINS);             break;
             case IDCT_THEME:    OpenSettings(hWnd, PG_THEME);               break;
             case IDCT_LANG:     OpenSettings(hWnd, PG_LANG);                break;

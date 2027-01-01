@@ -166,11 +166,19 @@ jobs:
           Get-ChildItem examples/plugin_*/*.tbplugin.json |
             Where-Object { $_.Directory.Name -ne 'plugin_skeleton' } |
             ForEach-Object { Copy-Item $_.FullName "$stage/TypeBox/Plugins/" -Force }
-          Copy-Item TypeBox.ini      "$stage/TypeBox/"
+          # v0.54: TypeBox.ini is NOT shipped - the app writes a starter INI on
+          # first run (MaybeWriteStarterIni), so upgrading never overwrites the
+          # user's existing config (the reported "lost my settings" risk).
           Copy-Item README.md        "$stage/TypeBox/"
           Copy-Item LICENSE          "$stage/TypeBox/"
           Copy-Item CHANGELOG.md     "$stage/TypeBox/"
-          Copy-Item docs/*.md        "$stage/TypeBox/docs/"
+          # v0.54: ship only user-facing docs; dev/project docs (RESEARCH_PLAN,
+          # UX-REVIEW, HANDOFF, TASKS, ROADMAP, PLAYBOOK, ...) stay out of the
+          # user zip - they are not what an end user installs for.
+          $userDocs = 'CONFIG.md','FEATURES.md','ACCESSIBILITY.md','LANGUAGE.md','PLUGIN_API.md','PLUGIN_GALLERY.md'
+          foreach ($d in $userDocs) {
+            if (Test-Path "docs/$d") { Copy-Item "docs/$d" "$stage/TypeBox/docs/" -Force }
+          }
           Compress-Archive -Path "$stage/TypeBox" -DestinationPath $zip
           "ZIP=$zip" >> $env:GITHUB_OUTPUT
         id: pack
