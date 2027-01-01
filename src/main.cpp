@@ -22,6 +22,7 @@
 #include <mmsystem.h>
 #include <winhttp.h>
 #include <bcrypt.h>
+#include <psapi.h>       // v0.51: GetProcessMemoryInfo for the /perf report card
 #include <string>
 #include <vector>
 #include <map>
@@ -2205,6 +2206,66 @@ static ExecType RunPlugins(const std::wstring& line, HWND mainWnd) {
     return EXC_NONE;
 }
 
+// ---------------------------------------------------------------- v0.51 perf report card
+// The /perf wave (v0.51.0): one shared measurement core behind TWO surfaces -
+// the `--perf` windowless-style self-test (CI gate: prints the card to stdout,
+// exit 0 when every gate passes, 1 on any violation) and the `/perf` internal
+// command (live session, smaller workload so typing it never freezes the
+// console). Thresholds follow the report-card spec: plugins_load <= 100 ms,
+// working_set_warm < 40 MB (the §4b budget), working_set_growth < 2 MB (leak
+// smoke), et_p95 <= 16 ms, dropdown_redraw <= 5 ms, et_p50 must be measurable.
+// cold_start/hot_start are observability-only. idle_cpu was dropped from the
+// wave (60 s sampling is CI-hostile and the message loop is event-driven).
+// Timers are QueryPerformanceCounter-based: GetTickCount64 (~15 ms) is too
+// coarse for the 5/16 ms thresholds.
+struct PerfCard {
+    long long coldMs = -1, hotMs = -1, pluginsLoadMs = -1;
+    long long wsWarmMB = -1, wsGrowthMB = -1;
+    long long etP50 = -1, etP95 = -1;      // -1 = no samples yet
+    long long ddRedrawMs = -1;             // -1 = not measurable right now
+    int gatesPassed = 0, gatesTotal = 6;
+};
+
+static LARGE_INTEGER g_qpcFreq = {{0}};
+static long long QpcTicks(void) {
+    if (!g_qpcFreq.QuadPart) QueryPerformanceFrequency(&g_qpcFreq);
+    LARGE_INTEGER c; QueryPerformanceCounter(&c); return c.QuadPart;
+}
+static double QpcMs(long long t0, long long t1) {
+    return g_qpcFreq.QuadPart
+        ? (double)(t1 - t0) * 1000.0 / (double)g_qpcFreq.QuadPart : 0.0;
+}
+
+static long long g_perfT0 = 0;             // wWinMain entry (ticks)
+static long long g_perfTWnd = 0;           // right after CreateWindowExW
+static long long g_perfColdMs = -1;        // entry -> init complete
+static long long g_perfHotMs = -1;         // window up -> plugins + hotkey ready
+static long long g_perfPluginsLoadMs = -1; // CallPluginsLoad wall time
+
+static std::vector<double> g_etSamplesMs;  // ET round-trip samples (capped)
+static const size_t kEtSampleCap = 65536;
+static void PerfRecordEtSample(double ms) {
+    if (g_etSamplesMs.size() < kEtSampleCap) g_etSamplesMs.push_back(ms);
+}
+
+static long long PerfWorkingSetKB(void) {
+    PROCESS_MEMORY_COUNTERS_EX pmc = {};
+    if (!GetProcessMemoryInfo(GetCurrentProcess(),
+                              (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc)))
+        return -1;
+    return (long long)(pmc.WorkingSetSize / 1024);
+}
+
+// Nearest-rank percentile over a sorted copy of the live sample pool.
+static long long PerfPercentileMs(double p) {
+    if (g_etSamplesMs.empty()) return -1;
+    std::vector<double> s = g_etSamplesMs;
+    std::sort(s.begin(), s.end());
+    size_t i = (size_t)((double)(s.size() - 1) * p + 0.5);
+    if (i >= s.size()) i = s.size() - 1;
+    return (long long)(s[i] + 0.5);
+}
+
 // v0.36 §4b (ROADMAP-V1): per-plugin ET counters + a tiny result cache.
 // Rows are keyed by the exact ANSI line for 1.5 s, so typing "ab" -> "abc"
 // -> "ab" answers the old line from cache instead of asking the dll again;
@@ -2222,6 +2283,7 @@ static void PluginEtRows(Plugin& p, const std::string& aLine,
         }
     out.clear();
     EnsureFaultFilter();
+    long long q0 = QpcTicks();             // v0.51: QPC sample for /perf p50/p95
     unsigned long long t0 = GetTickCount64();
     bool ok = true;
     if (setjmp(g_pluginJmp) == 0) {
@@ -2237,6 +2299,7 @@ static void PluginEtRows(Plugin& p, const std::string& aLine,
     } else { g_pluginGuard = 0; ok = false; }
     p.etCalls += 1;
     p.etMsTotal += (long long)(GetTickCount64() - t0);
+    PerfRecordEtSample(QpcMs(q0, QpcTicks()));
     if (!ok) {
         p.broken = true;
         out.clear();
@@ -2258,6 +2321,13 @@ static void ShowAnswer(HWND mainWnd, const std::wstring& text);   // v0.35: used
 static void InternalAnswer(HWND mainWnd, const std::wstring& text); // v0.35: console-line answers (g_internalAnswer)
 static int  RunLine(const std::wstring& line, HWND mainWnd);
 static int  RunUtilityCommands(const std::wstring& line, HWND mainWnd);   // v0.23
+
+// v0.51 perf report card (core defined after PaintDropDown - the dropdown
+// measurement borrows the drop-down state to paint synthetic frames into a
+// memory DC, so it must live below the painting code).
+static PerfCard PerfCollect(HWND mainWnd, int warmCycles, int growCycles, int ddFrames);
+static std::wstring PerfFormat(const PerfCard& c);
+static int RunPerfSelfTest(HWND mainWnd);
 
 // v0.34: the in/at block runs this early, StartsWithNoCase lives far below.
 static bool StartsWithNoCase(const std::wstring& s, const std::wstring& prefix);
@@ -3284,6 +3354,17 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         SetWindowTextW(g_edit, ans.c_str());
         SendMessageW(g_edit, EM_SETSEL, 0, -1);
         g_internalAnswer = true;
+    } else if (c == L"/perf") {
+        // v0.51: report card from the LIVE session. Smaller workload than
+        // --perf (20 warm + 80 growth cycles, 3 paint frames) so typing it
+        // never freezes the console; the flattened block rides the line (the
+        // /help headless law) and the verdict rides the log.
+        PerfCard c = PerfCollect(mainWnd, 20, 80, 3);
+        std::wstring report = PerfFormat(c);
+        std::wstring one = report;
+        for (auto& ch : one) if (ch == L'\n') ch = L' ';
+        LogInfo(L"/perf: " + one);
+        InternalAnswer(mainWnd, one);
     } else if (c == L"/stats") {
         // v0.35 (RI3 #208): the dashboard in the line - a 14-day sparkline
         // from the reserved day# rows, the all-time top words, and which
@@ -5712,6 +5793,174 @@ static void PaintDropDown(HDC dc) {
         }
     }
     SelectObject(dc, oldF);
+}
+
+// ---------------------------------------------------------------- v0.51 perf core
+// Cache-defeating ET cycles: n unique synthetic lines through every loaded
+// plugin's GetCountET/GetStringET path (the same round-trip DdUpdate pays on
+// every keystroke). Unique lines defeat the 1.5 s result cache on purpose, so
+// every cycle is a real ABI round-trip and a real latency sample. The per-plugin
+// etCache stays bounded (8 entries), so the growth smoke measures true leaks,
+// not cache churn. Returns the number of plugin round-trips made.
+static long long PerfEtCycles(int n, const wchar_t* tag) {
+    long long calls = 0;
+    for (int i = 0; i < n; ++i) {
+        wchar_t buf[48];
+        wsprintfW(buf, L"%s-%d", tag, i);
+        std::string a = ToAnsi(buf);
+        std::vector<std::wstring> rows;
+        for (auto& p : g_plugins) {
+            if (!p.GetCountET || !PluginLoadAllowed(p) || p.broken) continue;
+            PluginEtRows(p, a, rows);
+            ++calls;
+        }
+    }
+    return calls;
+}
+
+// Paint `frames` synthetic drop-down frames into a memory bitmap DC and return
+// the median frame time in ms (-1 = not measurable). The drop-down globals are
+// borrowed and restored; PaintDropDown only draws into the DC handed to it
+// (GetClientRect on g_ddWnd + pure math), so a hidden box window + a memory
+// bitmap is a faithful render path. If the real drop-down is open (live /perf
+// only), it is closed first - Esc would do the same.
+static long long PerfDropdownRedraw(HWND mainWnd, int frames) {
+    if (!mainWnd || !IsWindow(mainWnd) || !g_set.dropDown || frames <= 0) return -1;
+    if (g_ddWnd && g_ddWnd != mainWnd && IsWindowVisible(g_ddWnd)) DdClose();
+    HWND saveWnd = g_ddWnd;
+    std::vector<std::wstring> saveItems = std::move(g_ddItems);
+    std::vector<std::vector<size_t>> saveMarks = std::move(g_ddMarks);
+    std::vector<char> saveHdr = std::move(g_ddHdr);
+    int saveSel = g_ddSel, saveTop = g_ddTop;
+
+    g_ddWnd = mainWnd;
+    g_ddItems.clear();
+    g_ddMarks.clear();
+    g_ddHdr.clear();
+    for (int i = 0; i < 100; ++i) {
+        wchar_t row[64];
+        wsprintfW(row, L"perf row %03d - calc weather units shot", i);
+        g_ddItems.push_back(row);
+    }
+    g_ddSel = 0; g_ddTop = 0;
+    DdEnsureFont();
+
+    RECT rc; GetClientRect(mainWnd, &rc);
+    int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    long long out = -1;
+    if (w > 0 && h > 0) {
+        HDC screen = GetDC(nullptr);
+        HDC mem = screen ? CreateCompatibleDC(screen) : nullptr;
+        HBITMAP bmp = (screen && mem) ? CreateCompatibleBitmap(screen, w, h) : nullptr;
+        if (mem && bmp) {
+            HBITMAP oldB = (HBITMAP)SelectObject(mem, bmp);
+            std::vector<double> ts;
+            for (int f = 0; f < frames; ++f) {
+                long long t0 = QpcTicks();
+                PaintDropDown(mem);
+                ts.push_back(QpcMs(t0, QpcTicks()));
+            }
+            SelectObject(mem, oldB);
+            std::sort(ts.begin(), ts.end());
+            out = (long long)(ts[ts.size() / 2] + 0.5);
+        }
+        if (bmp) DeleteObject(bmp);
+        if (mem) DeleteDC(mem);
+        if (screen) ReleaseDC(nullptr, screen);
+    }
+
+    g_ddWnd = saveWnd;
+    g_ddItems = std::move(saveItems);
+    g_ddMarks = std::move(saveMarks);
+    g_ddHdr = std::move(saveHdr);
+    g_ddSel = saveSel; g_ddTop = saveTop;
+    return out;
+}
+
+static PerfCard PerfCollect(HWND mainWnd, int warmCycles, int growCycles, int ddFrames) {
+    PerfCard c;
+    c.coldMs = g_perfColdMs;
+    c.hotMs = g_perfHotMs;
+    c.pluginsLoadMs = g_perfPluginsLoadMs;
+
+    PerfEtCycles(warmCycles, L"perf-warm");
+    long long ws1 = PerfWorkingSetKB();
+    PerfEtCycles(growCycles, L"perf-grow");
+    long long ws2 = PerfWorkingSetKB();
+    c.wsWarmMB = ws1 >= 0 ? ws1 / 1024 : -1;
+    c.wsGrowthMB = (ws1 >= 0 && ws2 >= 0) ? (ws2 - ws1) / 1024 : -1;
+
+    c.etP50 = PerfPercentileMs(0.50);
+    c.etP95 = PerfPercentileMs(0.95);
+    c.ddRedrawMs = PerfDropdownRedraw(mainWnd, ddFrames);
+
+    if (c.pluginsLoadMs >= 0 && c.pluginsLoadMs <= 100) ++c.gatesPassed;
+    if (c.wsWarmMB >= 0 && c.wsWarmMB < 40) ++c.gatesPassed;
+    if (c.wsGrowthMB >= 0 && c.wsGrowthMB < 2) ++c.gatesPassed;
+    if (c.etP50 >= 0) ++c.gatesPassed;                     // ET path must be measurable
+    if (c.etP95 >= 0 && c.etP95 <= 16) ++c.gatesPassed;
+    if (c.ddRedrawMs >= 0 && c.ddRedrawMs <= 5) ++c.gatesPassed;
+    return c;
+}
+
+static std::wstring PerfNum(long long v, const wchar_t* unit) {
+    return v >= 0 ? std::wstring(std::to_wstring(v) + L" " + unit)
+                  : std::wstring(L"n/a");
+}
+
+static std::wstring PerfFormat(const PerfCard& c) {
+    auto tag = [](bool ok) {
+        return ok ? std::wstring(L" [ok]") : std::wstring(L" [FAIL]");
+    };
+    std::wstring out;
+    out += L"TypeBox " + WVersion() + L" perf report\n";
+    out += L"cold_start: " + PerfNum(c.coldMs, L"ms") + L"\n";
+    out += L"hot_start: " + PerfNum(c.hotMs, L"ms") + L"\n";
+    out += L"plugins_load: " + PerfNum(c.pluginsLoadMs, L"ms") +
+           tag(c.pluginsLoadMs >= 0 && c.pluginsLoadMs <= 100) + L"\n";
+    out += L"working_set_warm: " + PerfNum(c.wsWarmMB, L"MB") +
+           tag(c.wsWarmMB >= 0 && c.wsWarmMB < 40) + L"\n";
+    out += L"working_set_growth: " + PerfNum(c.wsGrowthMB, L"MB") +
+           tag(c.wsGrowthMB >= 0 && c.wsGrowthMB < 2) + L"\n";
+    out += L"et_p50: " + PerfNum(c.etP50, L"ms") + tag(c.etP50 >= 0) + L"\n";
+    out += L"et_p95: " + PerfNum(c.etP95, L"ms") +
+           tag(c.etP95 >= 0 && c.etP95 <= 16) + L"\n";
+    out += L"dropdown_redraw: " + PerfNum(c.ddRedrawMs, L"ms") +
+           tag(c.ddRedrawMs >= 0 && c.ddRedrawMs <= 5) + L"\n";
+    out += L"perf: " + std::to_wstring(c.gatesPassed) + L"/" +
+           std::to_wstring(c.gatesTotal) + L" gates passed";
+    return out;
+}
+
+// --perf self-test (CI surface): the spec workload - 100 warm + 1000 growth
+// cycles over every loaded plugin, 5 paint frames - then the card on stdout.
+// Exit 0 when every gate passes, 1 on any violation. Nothing launches, sends
+// input or touches the network: the whole suite is in-process measurement.
+// Output path: the inherited stdout handle works for CI pipes AND consoles
+// (WriteFile is handle-kind agnostic); AttachConsole covers GUI launches from
+// a shell; OutputDebugString is the last-resort fallback (same spirit as
+// --version, but pipe-safe - GetConsoleMode would reject a redirected pipe).
+static void PerfWriteOut(const std::string& s) {
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if ((!h || h == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS))
+        h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE) {
+        DWORD wr = 0;
+        WriteFile(h, s.c_str(), (DWORD)s.size(), &wr, nullptr);
+    } else {
+        OutputDebugStringA(s.c_str());
+    }
+}
+
+static int RunPerfSelfTest(HWND mainWnd) {
+    PerfCard c = PerfCollect(mainWnd, 100, 1000, 5);
+    std::wstring out = PerfFormat(c);
+    std::string ansi = ToUtf8(out);
+    ansi += "\n";
+    PerfWriteOut(ansi);
+    LogInfo(L"--perf: " + std::to_wstring(c.gatesPassed) + L"/" +
+            std::to_wstring(c.gatesTotal) + L" gates passed");
+    return (c.gatesPassed == c.gatesTotal) ? 0 : 1;
 }
 
 // v0.35 (RI3 #225): section headers ride inside the list but are never
@@ -9954,6 +10203,7 @@ static std::wstring SecondInstanceArgs() {
 }
 
 int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
+    g_perfT0 = QpcTicks();   // v0.51: perf report card clock zero (cold_start)
     // v0.29 wave: Per-Monitor V2 (Win10 1703+), plain PM (Win8.1+), else the
     // old system awareness. Dynamic import on purpose: no manifest, and a
     // missing export simply falls through to the previous behavior.
@@ -9976,6 +10226,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
     // Smoke-test / user friendly: `TypeBox.exe --version` prints and exits
     // (used by CI to refuse publishing a build that cannot start).
+    bool wantPerf = false;   // v0.51: --perf self-test - checked AFTER full init
     {
         int argc = 0;
         LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -9995,6 +10246,8 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
                 wantDpiMath = true;
             if (_wcsicmp(argv[i], L"--onboarding-test") == 0)
                 wantOnb = true;
+            if (_wcsicmp(argv[i], L"--perf") == 0)
+                wantPerf = true;
         }
         if (argv) LocalFree(argv);
         // v0.38 self-test (ROADMAP #49): prove the starter-config writer in-process
@@ -10145,13 +10398,18 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         kClassName, L"TypeBox", WS_POPUP,
         0, 0, g_set.width, g_set.height, nullptr, nullptr, hInst, nullptr);
     if (!mainWnd) return 1;
+    g_perfTWnd = QpcTicks();   // v0.51: hot_start clock zero (window up)
 
     RebuildSbFont();                          // v0.29: 11 logical px @ console dpi
     ApplyThemeVisual();
     ApplyFont(g_edit);
+    long long pl0 = QpcTicks();               // v0.51: plugins_load gate timer
     CallPluginsLoad(mainWnd);
+    g_perfPluginsLoadMs = (long long)QpcMs(pl0, QpcTicks());
 
     ApplyHotkey(mainWnd);   // v0.13: RegisterHotKey + low-level hook fallback
+    if (g_perfT0)   g_perfColdMs = (long long)QpcMs(g_perfT0, QpcTicks());
+    if (g_perfTWnd) g_perfHotMs = (long long)QpcMs(g_perfTWnd, QpcTicks());
 
     {
         size_t enabled = 0;
@@ -10183,6 +10441,8 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         if (!g_usage.empty())
             LogInfo(L"usage: " + std::to_wstring(g_usage.size()) + L" commands ranked");
     }
+
+    if (wantPerf) return RunPerfSelfTest(mainWnd);   // v0.51: card on stdout, exit 0/1
 
     AddTrayIcon(mainWnd, true);
     SetTrayVisual();                             // cozy badge replaces the default icon
