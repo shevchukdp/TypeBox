@@ -372,3 +372,15 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.51.0/`: zip 2611058 B, 61 entries, 26 DLLs)
 - [x] report + RESEARCH_PLAN row
 - [x] baseline.perf seed (gate-v0510 always prints card values; seeded from gate run 53099482971: plugins_load=13, ws_warm=17 MB of the 40 MB §4b budget, growth=0, et_p50/p95=0, dropdown_redraw=0 — informational trend tracking)
+
+## Phase 10 - v0.52.0 hotkeys cheat sheet (S-size parking-lot wave, Wox hotkey-overview parity)
+
+- [x] product: `hotkeys` utility word in RunUtilityCommands (the pos/stayawake pattern) — cheat-sheet line from LIVE state (HotkeyText + g_hkModeText set in ApplyHotkey: RegisterHotKey / low-level hook / headless-not-registered / disabled), pure read, headless-safe by construction; audit-words roster += hotkeys (9 bare host words) — MinGW -fsyntax-only clean (ea1e7d9)
+- [x] ci-wave v0520 config (Word='hotkeys', Shot='hotkeys') + VERSION 0.52.0 + RU docs (CHANGELOG Highlights-first, ROADMAP row)
+- [ ] suite test-v0520 (hotkeys line content, extra-words ignored, headless-law guards, carried spot-probe)
+- [ ] gate-v0520 (version pin 0.52.0, roster 26, carried laws byte-identical to gate-v0510, H1-H3 hotkeys laws, wave suite on bytes) + shot-hotkeys composite
+- [ ] CI green x2 (push + tag)
+- [ ] tag v0.52.0 + RU release body (Highlights first)
+- [ ] release-gate on downloaded bytes (gate-v0520 via forwarder)
+- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.52.0/`)
+- [ ] report + RESEARCH_PLAN row

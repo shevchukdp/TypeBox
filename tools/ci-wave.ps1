@@ -29,6 +29,7 @@ function Get-WaveConfig {
         'v0500' { return @{ Word = 'color'; Cmd = 'color #FF0000'; Headline = 'color wave - screen color picker: pixel under cursor as #RRGGBB + RGB preview'; Out = 'docs/screenshots/shot-color.png'; Shot = 'color' } }
         'v0501' { return @{ Word = 'headless'; Cmd = ''; Headline = 'headless law wave - every launch fallback refuses under TYPEBOX_HEADLESS=1 with a would-run log'; Out = 'docs/screenshots/shot-headless.png'; Shot = 'headless' } }
         'v0510' { return @{ Word = 'perf'; Cmd = '/perf'; Headline = 'perf wave - /perf report card: startup timings, working set, ET p50/p95, dropdown paint; 6 hard gates + --perf CI self-test'; Out = 'docs/screenshots/shot-perf.png'; Shot = 'perf' } }
+        'v0520' { return @{ Word = 'hotkeys'; Cmd = 'hotkeys'; Headline = 'hotkeys wave - the printable cheat sheet: every keyboard contract in one line (summon hotkey + mode, Alt+1..9, chords, favorites, search)'; Out = 'docs/screenshots/shot-hotkeys.png'; Shot = 'hotkeys' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -138,6 +139,11 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # untouched): the composite is the console capture with the flattened
     # report card + log evidence (boot line + /perf verdict line).
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-perf.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'hotkeys') {
+    # v0.52 adds the bare host word `hotkeys` (audit-words roster: 9 host
+    # words): the composite is the console capture with the cheat-sheet line
+    # + log evidence (boot + hotkey registration + cheat-sheet verdict).
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-hotkeys.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }

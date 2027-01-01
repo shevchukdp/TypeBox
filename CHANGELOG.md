@@ -3,6 +3,23 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.52.0] - 2027-01-01
+
+### Для пользователя
+
+Одна команда **`hotkeys`** печатает всю клавиатурную шпаргалку TypeBox одной строкой: какое сочетание вызывает консоль (и чем оно зарегистрировано — RegisterHotKey или low-level hook), Alt+1..9 для выбора строки, Enter/Shift+Enter, Tab, Esc, стрелки, Home/End, принятие ghost-текста, Ctrl+S (в избранное), Ctrl+R (поиск по истории) — всё в одном ответе, который можно скопировать или заскринить. Данные берутся из живого состояния, а не из статичного текста: если хоткей занят другим приложением и перешёл на hook-режим, шпаргалка это покажет.
+
+Шпаргалка — чистое чтение: ничего не запускается и не отправляется, под headless-режимом безопасна по построению. Слово `hotkeys` добавлено в реестр host-слов (audit-words), плагин его занять не может.
+
+<details><summary>Технические детали</summary>
+
+- Utility-слово `hotkeys` в `RunUtilityCommands` (паттерн `pos`/`stayawake`): ответ одной строкой из живого состояния — `HotkeyText(g_hotkey)` + новый глобальный `g_hkModeText` (ставится в `ApplyHotkey`: `[RegisterHotKey]` / `[low-level hook]` / `[headless: not registered]` / `[disabled]`), затем контракты: Alt+1..9 (WM_SYSKEYDOWN), Enter/Shift+Enter (kill last alias), Tab (accept/complete), Esc (close list → hide), Up/Down (rows/history), Home/End, ghost accept (End/Right), Ctrl+S (favorites), Ctrl+R (bck-i-search), указатель на `/help`
+- `g_hkModeText` объявлен рядом с `g_hotkey` (строка ~184) — виден и `ApplyHotkey`, и `RunUtilityCommands`; существующая boot-строка лога `hotkey: ...` не тронута
+- `tools/audit-words.ps1`: `$hostWords` += `hotkeys` (9 bare host words) — коллизия с плагинами невозможна по построению
+- Suite `tests/suites/test-v0520.ps1` + gate `tests/gate/gate-v0520.ps1` (carried laws байт-идентичны зелёному gate-v0510) + composite `tests/shot-hotkeys.ps1`
+
+</details>
+
 ## [0.51.0] - 2027-01-01
 
 ### Для пользователя
