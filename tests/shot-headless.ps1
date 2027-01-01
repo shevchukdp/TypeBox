@@ -317,10 +317,16 @@ BalloonTips=0
     $conPng = Join-Path $capDir 'console-headless.png'
     [void](Capture-Window -Class 'TypeBoxMain' -Path $conPng -FillR 43 -FillG 38 -FillB 34)
 
-    # second typed line: /checkconfig evidence
+    # second typed line: /checkconfig evidence - the report lands in the main
+    # edit (g_internalAnswer keeps it there) and in a dialog, NOT in
+    # TypeBox.log, so read the console text back (same maintext pattern as
+    # /plugdebug above).
     Type-Line $tb '/checkconfig'
-    if (-not (Wait-LogLine $box 'checkconfig: ini ' 4000)) {
-        throw 'checkconfig log line did not appear'
+    Start-Sleep -Milliseconds 1200
+    $mt2 = Tb $tb @('maintext')
+    $mt2Text = ($mt2.Lines -join "`n")
+    if ($mt2Text -notmatch 'checkconfig: ini (found|MISSING)') {
+        throw ('checkconfig answer did not appear: ' + $mt2Text)
     }
 
     Stop-Box $proc

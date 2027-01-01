@@ -199,14 +199,16 @@ try {
     Run-MainLine $tbH 'stayawake off'
     Assert-LogWait $boxH 'headless: would run \(stayawake suppressed\)' 'HL11_stayawake' 6000
 
-    # every started/failed launch line stays absent on the probe box
-    Assert-Log $boxH 'alias started|alias failed|sysalias failed|url started|url failed|email started|email failed|file started|file failed|path started|path start failed|script started|script start failed|websearch:' 'HL_no_launch_log' -Absent
+    # every started/failed launch line stays absent on the probe box; the
+    # websearch signature is the launch form "<name> -> <url>" (the boot line
+    # "websearch: 3 keywords" - built-in g/yt/gh rows - is harmless info).
+    Assert-Log $boxH 'alias started|alias failed|sysalias failed|url started|url failed|email started|email failed|file started|file failed|path started|path start failed|script started|script start failed|websearch: .* ->' 'HL_no_launch_log' -Absent
 
     Write-Host "== gate 5: zero-launch + zero-new-PID guards =="
     $launchHits = @()
     foreach ($b in @($box, $boxH)) {
         $launchHits += @((Read-BoxLog $b) | Where-Object {
-            $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch:' })
+            $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch: .* ->' })
     }
     Assert-Ok ($launchHits.Count -eq 0) 'L8_zero_launch_log' ('launch evidence: ' + ($launchHits -join ' || '))
 

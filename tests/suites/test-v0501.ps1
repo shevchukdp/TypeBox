@@ -143,7 +143,9 @@ try {
     Clear-BoxLog $box2
     Run-MainLine $tb2 'qaweb kafka'
     Assert-LogWait $box2 'headless: would run \(websearch suppressed\)' 'p2_headless_websearch_suppressed' 4000
-    Assert-Log $box2 'websearch:' 'p2_websearch_log_absent' -Absent
+    # launch signature only - the boot line "websearch: 3 keywords" (three
+    # built-in g/yt/gh rows) is harmless info, NOT a launch record.
+    Assert-Log $box2 'websearch: .* ->' 'p2_websearch_log_absent' -Absent
 
     Run-MainLine $tb2 'qasnip'
     Assert-LogWait $box2 'headless: would send \(snippet suppressed\)' 'p2_headless_snippet_suppressed' 4000
@@ -286,11 +288,13 @@ finally {
 }
 
 Write-Host "== phase 6: guards =="
-# zero-launch-log guard: no launch evidence in ANY box log
+# zero-launch-log guard: no launch evidence in ANY box log. The websearch
+# signature is the launch form "<name> -> <url>"; the boot line
+# "websearch: 3 keywords" (built-in g/yt/gh rows) is harmless info.
 $launchHits = @()
 foreach ($b in $boxes) {
     $launchHits += @((Read-BoxLog $b) | Where-Object {
-        $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch:' })
+        $_ -match 'alias started|alias failed|path started|path start failed|script started|script start failed|websearch: .* ->' })
 }
 Assert-Ok ($launchHits.Count -eq 0) 'p6_zero_launch_log' ('launch evidence: ' + ($launchHits -join ' || '))
 
