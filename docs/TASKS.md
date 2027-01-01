@@ -377,10 +377,10 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 
 - [x] product: `hotkeys` utility word in RunUtilityCommands (the pos/stayawake pattern) — cheat-sheet line from LIVE state (HotkeyText + g_hkModeText set in ApplyHotkey: RegisterHotKey / low-level hook / headless-not-registered / disabled), pure read, headless-safe by construction; audit-words roster += hotkeys (9 bare host words) — MinGW -fsyntax-only clean (ea1e7d9)
 - [x] ci-wave v0520 config (Word='hotkeys', Shot='hotkeys') + VERSION 0.52.0 + RU docs (CHANGELOG Highlights-first, ROADMAP row)
-- [ ] suite test-v0520 (hotkeys line content, extra-words ignored, headless-law guards, carried spot-probe)
-- [ ] gate-v0520 (version pin 0.52.0, roster 26, carried laws byte-identical to gate-v0510, H1-H3 hotkeys laws, wave suite on bytes) + shot-hotkeys composite
-- [ ] CI green x2 (push + tag)
-- [ ] tag v0.52.0 + RU release body (Highlights first)
-- [ ] release-gate on downloaded bytes (gate-v0520 via forwarder)
-- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.52.0/`)
-- [ ] report + RESEARCH_PLAN row
+- [x] suite test-v0520 (18 asserts: hotkeys line content from live state, extra-words ignored, headless-law guards, carried alias-suppression probe)
+- [x] gate-v0520 (21 asserts, carried laws byte-identical to gate-v0510, H1-H3 hotkeys laws, wave suite on bytes) + shot-hotkeys composite (116801 B)
+- [x] CI green x2 (push 53108875491 + tag 53109466358; wave scripts green on the FIRST attempt — second consecutive zero-cycle wave)
+- [x] tag v0.52.0 on 17e07b1 + RU release body (release id 506251134, patched)
+- [x] release-gate on downloaded bytes (run 53109847453: gate-v0520 21/21, wave suite on bytes 18/18, digest MATCH 6382d6e2...)
+- [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.52.0/`: zip 2613853 B, 61 entries, 26 DLLs)
+- [x] report + RESEARCH_PLAN row
