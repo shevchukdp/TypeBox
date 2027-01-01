@@ -389,10 +389,10 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 
 - [x] product: Ctrl+Enter keep-open mode — `g_keepOpenNext` one-shot (g_elevateNext pattern), consumed at the TOP of Submit (no early-exit leak), DdPick clears it on early returns, Submit tail skips HideBox + logs 'Ctrl+Enter: keep-open mode (console stays visible)'; lParam MK_CONTROL is the headless authority (the Shift+Enter trap); /help + hotkeys cheat sheet discover the chord — MinGW -fsyntax-only clean (af9f5a6)
 - [x] ci-wave v0530 config (Word='keepopen', Shot='keepopen') + VERSION 0.53.0 + RU docs (CHANGELOG Highlights-first, ROADMAP row)
-- [ ] suite test-v0530 (15 asserts: plain-Enter hide path, keep-open log + visible=1, plugin-answer no-log, headless-law guards)
-- [ ] gate-v0530 (20 asserts, carried laws byte-identical to gate-v0520, K1-K3 keep-open laws, wave suite on bytes) + shot-keepopen composite
-- [ ] CI green x2 (push + tag)
-- [ ] tag v0.53.0 + RU release body (Highlights first)
-- [ ] release-gate on downloaded bytes (gate-v0530 via forwarder)
-- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.53.0/`)
-- [ ] report + RESEARCH_PLAN row
+- [x] suite test-v0530 (15 asserts: plain-Enter hide path, keep-open log + visible=1, plugin-answer no-log, headless-law guards)
+- [x] gate-v0530 (20 asserts, carried laws byte-identical to gate-v0520, K1-K3 keep-open laws, wave suite on bytes) + shot-keepopen composite (88853 B)
+- [x] CI green x2 (push 53116805725 + tag 53119229719; wave scripts green on the FIRST attempt — THIRD consecutive zero-cycle wave)
+- [x] tag v0.53.0 on 4c911fe + RU release body (release id 506315259, patched)
+- [x] release-gate on downloaded bytes (run 53120689702: gate-v0530 20/20, wave suite on bytes 15/15, digest MATCH 65c7f657...)
+- [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.53.0/`: zip 2616223 B, 61 entries, 26 DLLs)
+- [x] report + RESEARCH_PLAN row
