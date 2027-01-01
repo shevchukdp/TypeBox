@@ -3,6 +3,28 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.54.0] - 2027-01-01
+
+### Для пользователя
+
+**Псевдоним из строки мышью** — наберите в консоли путь (например, `C:\Program Files\...`), нажмите правую кнопку мыши и выберите «Создать псевдоним из строки». TypeBox сам выведет имя псевдонима из имени файла и откроет страницу «Псевдонимы» с уже заполненной карточкой — вручную копировать пути в настройки больше не нужно.
+
+**Подсказка псевдонима для частых путей** — если вы запускаете один и тот же путь 5 и более раз, TypeBox один раз за сессию предложит готовый псевдоним (имя уже выведено) и подскажет, где его создать. Подсказка безопасна: под headless-режимом она никогда не появляется и ничего не запускает.
+
+**Настройки: Tab и кнопки наконец на месте** — навигация клавишей Tab по элементам диалога настроек теперь доходит до кнопок «ОК / Применить / Отмена». Исправлен баг, из-за которого после смены монитора или DPI окно настроек могло сместиться за экран, а нижние кнопки оставались недоступны для нажатия: позиция окна теперь всегда притискивается к рабочей области.
+
+**Аккуратный апгрейд без риска потерять настройки** — архив больше не содержит `TypeBox.ini`: программа сама создаёт стартовый конфиг при первом запуске, поэтому обновление никогда не перезапишет ваш текущий `TypeBox.ini`. Из архива убраны внутренние документы разработчика — остались только пользовательские (CONFIG, FEATURES, ACCESSIBILITY, LANGUAGE, PLUGIN_API, PLUGIN_GALLERY).
+
+<details><summary>Технические детали</summary>
+
+- Контекст-меню: новый пункт `IDCT_ALIAS_FROM_LINE` в `ShowConsoleMenu`; обработчик снимает строку с `g_edit` (GetWindowTextW), убирает кавычки, `ExeNameFromPath` выводит имя (санитизация до alnum/`_`/`-`), коллизии разрешаются суффиксом `_1`/`_2`…, затем `OpenSettings(hWnd, PG_ALIASES)` + пре-заполнение draft-строки (`g_draftAliases.push_back`) + `AliasesEditRow`. Таблица `kCtxItems` расширена [16]→[17]; все 20 языковых строк проверены на 17 колонок (исправлен сдвиг подписей в 10 языках)
+- `TrackPathUse` (v0.54): map `g_pathUse` (ключ = lower path), счётчик + порог `ALIAS_THRESHOLD=5`; разовое предложение (`suggestedAlias.empty()`), имя из `ExeNameFromPath` + коллизионный суффикс; `ShowAnswer` + лог `alias suggestion:`. Жёсткий headless-noop (`if (g_headless) return`) — suite-и никогда не увидят предложение. Вызов в `Submit` после `RunLine` (`if (t != EXC_NONE)`)
+- Диалог настроек: кламп `sx/sy` к рабочей области при создании (`SystemParametersInfoW(SPI_GETWORKAREA)`) — устаревшие `[Coordinates] SettingsX/Y` (смена монитора/DPI) больше не вытягивают ряд кнопок (client y=380) за экран; диалог больше рабочей области притискивается к левому/верхнему краю (не уходит в negative). Tab: `WS_EX_CONTROLPARENT` на диалоге + страницах и `WS_TABSTOP` в `MkOn` (подписи оставлены вне tab-цепочки); обработка через `IsDialogMessageW` в петле
+- Дистрибутив (.github/workflows/build.yml, шаг Package): `TypeBox.ini` больше не копируется (стартовый INI генерирует `MaybeWriteStarterIni(false)` при первом GUI-запуске — headless-боксы его не пишут, поэтому laws suite не затронуты); `Copy-Item docs/*.md` заменён на явный user-docs allowlist (CONFIG/FEATURES/ACCESSIBILITY/LANGUAGE/PLUGIN_API/PLUGIN_GALLERY)
+- Suite `tests/suites/test-v0540.ps1` (headless-noop law: 5× путь → 0 «alias suggestion» + would-run + carried-гарды) + gate `tests/gate/gate-v0540.ps1` (version pin 0.54.0, roster 26, audit-words, carried laws + D1 no-shipped-INI / D2 docs-allowlist / D3 root-docs на скачанных байтах) + composite `tests/shot-uxbatch.ps1`
+
+</details>
+
 ## [0.53.0] - 2027-01-01
 
 ### Для пользователя
