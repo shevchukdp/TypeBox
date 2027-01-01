@@ -264,6 +264,14 @@ $suiteOut | ForEach-Object { Write-Host $_ }
 Assert-Ok ($LASTEXITCODE -eq 0) 'v5_wave_suite_green' ('suite exit ' + $LASTEXITCODE)
 
 Write-Host "== baseline (informational) =="
+# always print the current card values (trend data; also seeds baseline.perf
+# for future waves - the gate never fails on any of these lines)
+foreach ($m in @('plugins_load', 'working_set_warm', 'working_set_growth',
+                 'et_p50', 'et_p95', 'dropdown_redraw')) {
+    $cur = $perfRaw[$m]
+    if ($cur -eq '') { $cur = 'n/a' }
+    Write-Host ('card: ' + $m + '=' + $cur)
+}
 $baselinePath = Join-Path $PSScriptRoot 'baseline.perf'
 if (Test-Path -LiteralPath $baselinePath) {
     try {

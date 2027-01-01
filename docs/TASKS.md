@@ -364,10 +364,11 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 
 - [x] perf core in src/main.cpp: QPC timers, ET sample pool in PluginEtRows, PerfCollect/PerfFormat (6 gates), cache-defeating ET cycles, memory-DC dropdown paint measurement, `--perf` self-test (stdout + exit 0/1), `/perf` internal command, psapi link — MinGW -fsyntax-only clean (5f8b26d)
 - [x] ci-wave v0510 config (Word='perf', Shot='perf') + VERSION 0.51.0 + RU docs
-- [ ] suite test-v0510 (--perf stdout parse + thresholds, /perf line, headless-law guards)
-- [ ] gate-v0510 (version pin 0.51.0, roster 26, carried laws verbatim, P1-P6 perf laws, wave suite on bytes, baseline.perf informational) + shot-perf composite
-- [ ] CI green x2 (push + tag)
-- [ ] tag v0.51.0 + RU release body (Highlights first)
-- [ ] release-gate on downloaded bytes (gate-v0510 via gate-v0390 forward)
-- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.51.0/`)
-- [ ] report + RESEARCH_PLAN row
+- [x] suite test-v0510 (30 asserts: --perf stdout parse + thresholds, /perf line, headless-law guards)
+- [x] gate-v0510 (37 asserts, carried laws byte-identical to gate-v0501, P1-P6 perf laws, wave suite on bytes, baseline.perf informational) + shot-perf composite (126444 B)
+- [x] CI green x2 (push 53093263183 + tag 53094881926; wave scripts green on the FIRST attempt — zero fix cycles; canary 53086299361 kept v0501 suite green on the modified main.cpp)
+- [x] tag v0.51.0 on c729cc2 + RU release body (release id 506163487, patched)
+- [x] release-gate on downloaded bytes (run 53095970611: gate-v0510 37/37, wave suite on bytes 30/30, digest MATCH e9201e45...)
+- [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.51.0/`: zip 2611058 B, 61 entries, 26 DLLs)
+- [x] report + RESEARCH_PLAN row
+- [ ] baseline.perf seed (gate prints card values always -> first gate run seeds the file; informational trend tracking)
