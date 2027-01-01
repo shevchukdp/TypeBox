@@ -181,6 +181,7 @@ enum ExecType {
 };
 
 static Hotkey                    g_hotkey;
+static std::wstring              g_hkModeText;   // v0.52: cheat-sheet display of the registration mode (set by ApplyHotkey)
 static Settings                  g_set;
 static bool                      g_visible = false;
 static HWND                      g_edit    = nullptr;
@@ -4369,6 +4370,22 @@ static int ParseIntsCSV(wchar_t* s, int* out, int max) {
 static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
     std::wstring w = Lower(FirstWord(line));
     std::wstring rest = Trim(RestWords(line));
+
+    if (w == L"hotkeys") {
+        // v0.52: the printable cheat sheet (Wox hotkey-overview parity) - every
+        // keyboard contract in ONE answer line, read from live state. Pure
+        // read: nothing launches or sends input, headless-safe by construction.
+        std::wstring ans;
+        ans += L"hotkeys: summon " + HotkeyText(g_hotkey) + L" " + g_hkModeText +
+               L" | Alt+1..9 pick row | Enter run, Shift+Enter kills last alias"
+               L" | Tab accept row / complete | Esc close list, then hide"
+               L" | Up/Down rows or history | Home/End first/last row"
+               L" | End or Right accept ghost | Ctrl+S star row"
+               L" | Ctrl+R history search (Esc leaves) | full list: /help";
+        ShowAnswer(mainWnd, ans);
+        LogInfo(L"hotkeys: cheat sheet shown");
+        return EXC_PLUGIN;
+    }
 
     if (w == L"pos") {
         MONITORINFO mi; mi.cbSize = sizeof(mi);
@@ -9606,6 +9623,7 @@ static void ApplyHotkey(HWND mainWnd) {
     if (g_headless) {
         // A suite must never steal keys from the human at the keyboard: no OS
         // hotkey, no low-level hook. Probes post WM_HOTKEY(kHotkeyId) instead.
+        g_hkModeText = L"[headless: not registered]";
         LogInfo(L"hotkey: " + HotkeyText(g_hotkey) + L" [headless: not registered]");
         return;
     }
@@ -9623,8 +9641,11 @@ static void ApplyHotkey(HWND mainWnd) {
     if (wantHook) {
         g_hkHook = SetWindowsHookExW(WH_KEYBOARD_LL, LLKbProc,
                                      (HINSTANCE)GetModuleHandleW(nullptr), 0);
-        if (g_hkHook) g_hkHookMode = true;
-        else LogError(L"SetWindowsHookEx(WH_KEYBOARD_LL) failed: hotkey disabled");
+        if (g_hkHook) { g_hkHookMode = true; g_hkModeText = L"[low-level hook]"; }
+        else { LogError(L"SetWindowsHookEx(WH_KEYBOARD_LL) failed: hotkey disabled");
+               g_hkModeText = L"[disabled]"; }
+    } else {
+        g_hkModeText = L"[RegisterHotKey]";
     }
     LogInfo(L"hotkey: " + HotkeyText(g_hotkey) +
             (g_hkHookMode ? L" [low-level hook]" : L" [RegisterHotKey]"));
