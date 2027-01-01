@@ -30,6 +30,7 @@ function Get-WaveConfig {
         'v0501' { return @{ Word = 'headless'; Cmd = ''; Headline = 'headless law wave - every launch fallback refuses under TYPEBOX_HEADLESS=1 with a would-run log'; Out = 'docs/screenshots/shot-headless.png'; Shot = 'headless' } }
         'v0510' { return @{ Word = 'perf'; Cmd = '/perf'; Headline = 'perf wave - /perf report card: startup timings, working set, ET p50/p95, dropdown paint; 6 hard gates + --perf CI self-test'; Out = 'docs/screenshots/shot-perf.png'; Shot = 'perf' } }
         'v0520' { return @{ Word = 'hotkeys'; Cmd = 'hotkeys'; Headline = 'hotkeys wave - the printable cheat sheet: every keyboard contract in one line (summon hotkey + mode, Alt+1..9, chords, favorites, search)'; Out = 'docs/screenshots/shot-hotkeys.png'; Shot = 'hotkeys' } }
+        'v0530' { return @{ Word = 'keepopen'; Cmd = 'Ctrl+Enter'; Headline = 'keep-open wave - Ctrl+Enter runs the line, the console stays open (the launch path skips HideBox; auto-hide timer untouched)'; Out = 'docs/screenshots/shot-keepopen.png'; Shot = 'keepopen' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -144,6 +145,12 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # words): the composite is the console capture with the cheat-sheet line
     # + log evidence (boot + hotkey registration + cheat-sheet verdict).
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-hotkeys.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'keepopen') {
+    # v0.53 adds Ctrl+Enter keep-open mode (no new word - a chord, word law
+    # untouched): the composite is the console capture STILL OPEN after a
+    # Ctrl+Enter run (plain Enter would hide it) + log evidence (boot +
+    # would-run + keep-open verdict).
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-keepopen.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }

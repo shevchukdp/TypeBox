@@ -384,3 +384,15 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] release-gate on downloaded bytes (run 53109847453: gate-v0520 21/21, wave suite on bytes 18/18, digest MATCH 6382d6e2...)
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.52.0/`: zip 2613853 B, 61 entries, 26 DLLs)
 - [x] report + RESEARCH_PLAN row
+
+## Phase 11 - v0.53.0 keep-open (S-size parking-lot wave: Ctrl+Enter chord)
+
+- [x] product: Ctrl+Enter keep-open mode — `g_keepOpenNext` one-shot (g_elevateNext pattern), consumed at the TOP of Submit (no early-exit leak), DdPick clears it on early returns, Submit tail skips HideBox + logs 'Ctrl+Enter: keep-open mode (console stays visible)'; lParam MK_CONTROL is the headless authority (the Shift+Enter trap); /help + hotkeys cheat sheet discover the chord — MinGW -fsyntax-only clean (af9f5a6)
+- [x] ci-wave v0530 config (Word='keepopen', Shot='keepopen') + VERSION 0.53.0 + RU docs (CHANGELOG Highlights-first, ROADMAP row)
+- [ ] suite test-v0530 (15 asserts: plain-Enter hide path, keep-open log + visible=1, plugin-answer no-log, headless-law guards)
+- [ ] gate-v0530 (20 asserts, carried laws byte-identical to gate-v0520, K1-K3 keep-open laws, wave suite on bytes) + shot-keepopen composite
+- [ ] CI green x2 (push + tag)
+- [ ] tag v0.53.0 + RU release body (Highlights first)
+- [ ] release-gate on downloaded bytes (gate-v0530 via forwarder)
+- [ ] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.53.0/`)
+- [ ] report + RESEARCH_PLAN row

@@ -3,6 +3,24 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.53.0] - 2027-01-01
+
+### Для пользователя
+
+**Ctrl+Enter** — новый режим «keep-open»: строка выполняется как обычно (алиас, URL, файл, команда), но консоль **остаётся открытой** для следующей команды. Раньше любой запуск прятал окно — теперь можно выполнить несколько команд подряд без повторного вызова хоткеем. Обычный Enter работает как раньше (выполнил → спрятал); авто-скрытие по таймеру (если включено) не тронуто.
+
+Найти новшество легко: строка шпаргалки `hotkeys` дополнена сегментом «Ctrl+Enter keep-open», а `/help` — строкой «Ctrl+Enter runs the line but keeps the console open». Ничего не запускается и не отправляется под headless-режимом (закон v0.50.1 не нарушается); новых командных слов нет (хорд, word law не тронут), ABI v1 стабилен.
+
+<details><summary>Технические детали</summary>
+
+- Одноразовый флаг `g_keepOpenNext` (паттерн `g_elevateNext`): ставится в Enter-обработчике при зажатом Ctrl (под headless авторитет — бит MK_CONTROL в lParam: tbtest-флаг `ctrl` постит его; `GetKeyState` прочёл бы живую клавиатуру человека — та же ловушка, что у Shift+Enter), потребляется в НАЧАЛЕ `Submit` — ни один ранний выход (пустая строка / plugin-ответ / internal-ответ / bare `su`) не может протечь в следующий обычный Enter
+- Хвост `Submit`: keepOpen → `ResetET()` + лог `Ctrl+Enter: keep-open mode (console stays visible)` + return — `HideBox` пропускается; таймер авто-скрытия (если включён) продолжает действовать при простое; ввод всё равно убивает его (WM_CHAR-guard)
+- `DdPick`: одноразовый флаг сбрасывается на КАЖДОМ раннем выходе (header-ряд, устаревшее выделение) — Ctrl+Enter, который не дошёл до Submit, не может протечь; `DdPick(true)` (выбранный ряд) → Submit потребляет флаг: Ctrl+Enter на выбранном ряду тоже оставляет консоль открытой
+- discoverability: `/help` += строку про Ctrl+Enter; cheat-sheet v0.52 += сегмент «Ctrl+Enter keep-open» (Contains-ассерты v0520 остаются зелёными)
+- Suite `tests/suites/test-v0530.ps1` + gate `tests/gate/gate-v0530.ps1` (carried laws байт-идентичны зелёному gate-v0520, K1–K3 keep-open-законы на скачанных байтах) + composite `tests/shot-keepopen.ps1` (консоль ЗАХВАЧЕНА открытой после Ctrl+Enter)
+
+</details>
+
 ## [0.52.0] - 2027-01-01
 
 ### Для пользователя
