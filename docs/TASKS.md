@@ -396,3 +396,16 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] release-gate on downloaded bytes (run 53120689702: gate-v0530 20/20, wave suite on bytes 15/15, digest MATCH 65c7f657...)
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.53.0/`: zip 2616223 B, 61 entries, 26 DLLs)
 - [x] report + RESEARCH_PLAN row
+
+## Phase 12 - v0.54.0 UX batch (user-reported buttons-bug + menu/Tab/distribution wave)
+
+- [x] product: context-menu alias-from-line (IDCT_ALIAS_FROM_LINE, kCtxItems [16]->[17], 20 langs x 17 cols verified) + TrackPathUse frequent-path suggestion (HARD headless no-op: suppression returns EXC_NONE before TrackPathUse + `if (g_headless) return` second layer) + settings-dialog work-area clamp (buttons-bug: stale [Coordinates] SettingsX/Y no longer pushes OK/Apply/Cancel off-screen) + Tab nav (WS_EX_CONTROLPARENT + WS_TABSTOP + IsDialogMessageW) + distribution hygiene (no shipped INI — MaybeWriteStarterIni on first GUI run; docs user-docs allowlist) — MinGW -fsyntax-only clean (b1f333d)
+- [x] ci-wave v0540 config (Word='uxbatch', Shot='uxbatch') + VERSION 0.54.0 + RU docs (CHANGELOG Highlights-first)
+- [x] suite test-v0540 (8 asserts: TrackPathUse headless no-op law 5x path -> 0 'alias suggestion' + would-run + carried guards)
+- [x] gate-v0540 (29 asserts: version pin, roster 26, carried laws L1/L11/L2/L3/L4/L5, D1 no-shipped-INI / D2 docs-allowlist 10x / D3 root-docs, zero-launch guards, wave suite on bytes) + shot-uxbatch composite (113165 B)
+- [x] CI green x2 (push 53150876083 + tag 53153808877; wave scripts green on the FIRST attempt — FOURTH consecutive zero-cycle wave; suite/gate/shot by 3 parallel subagents, one review pass: Assert-Log -> Assert-LogWait poll fix)
+- [x] tag v0.54.0 on 1cdf267 + RU release body (release id 506572062, patched; CI shot commit 72f5670 landed after tag — docs-only, zip unaffected)
+- [x] release-gate on downloaded bytes (run 53154606887: dispatch 0.54.0 -> gate-v0540, gate-v0540 29/29, wave suite on bytes 8/8, digest MATCH 2357e86e...)
+- [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.54.0/`: zip 2436722 B, 43 files, 26 DLLs)
+- [ ] user verification: buttons-bug clamp fix on the user's PC (screenshot evidence not available on this text-only server)
+- [ ] follow-ups (logged, need user go-ahead): TypeAndRun-inspired menu re-grouping, Explorer-verb/`--add=`, QuickSearch, dead-alias check; 'search add'/'snippet add' INI writes not gated under headless; gate-v0490 latent false-positive class; TrackPathUse suggestion message hardcoded Ukrainian (i18n key)
