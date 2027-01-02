@@ -209,6 +209,8 @@ static bool                      g_internalAnswer = false;
 // opens go to a minimized inactive window. Posted messages keep every feature
 // fully testable - nothing is faked, only the user-visible side is parked.
 static bool                      g_headless = false;
+static bool                      g_quicksearchEnabled = false;
+static std::wstring              g_addTarget;       // --add= target specification
 static void LogInfo(const std::wstring&);       // defined with the logging section
 static void DetectHeadless(void) {
     wchar_t ev[8] = {};
@@ -1011,6 +1013,7 @@ static void LoadSettings() {
 
     g_set.easyType   = ReadIniInt(L"Type", L"EasyType", 2);
     g_set.fuzzy      = ReadIniInt(L"Type", L"Fuzzy", 1) != 0;
+    g_quicksearchEnabled = ReadIniInt(L"Type", L"QuickSearch", 0) != 0;  // v0.55
     g_set.layoutFallback = ReadIniInt(L"Type", L"LayoutFallback", 1) != 0;
     g_set.ghost          = ReadIniInt(L"Type", L"Ghost", 1) != 0;
     g_set.argMemory      = ReadIniInt(L"Type", L"ArgMemory", 1) != 0;
@@ -1789,7 +1792,7 @@ static void EnsureFaultFilter() {
 // Mirrors $hostWords in tools/audit-words.ps1 - keep both lists in step.
 static const wchar_t* const kHostWords[] = {
     L"pos", L"stayawake", L"search", L"snippet", L"in", L"at",
-    L"favs", L"autostart" };
+    L"favs", L"autostart", L"jumpto" };
 
 static std::map<std::wstring, std::wstring> g_wordOwners;  // word -> owning dll key
 
@@ -2322,6 +2325,7 @@ static void ShowAnswer(HWND mainWnd, const std::wstring& text);   // v0.35: used
 static void InternalAnswer(HWND mainWnd, const std::wstring& text); // v0.35: console-line answers (g_internalAnswer)
 static int  RunLine(const std::wstring& line, HWND mainWnd);
 static int  RunUtilityCommands(const std::wstring& line, HWND mainWnd);   // v0.23
+static int  RunJumpTo(const std::wstring& rest, HWND mainWnd);           // v0.55
 
 // v0.51 perf report card (core defined after PaintDropDown - the dropdown
 // measurement borrows the drop-down state to paint synthetic frames into a
@@ -3000,6 +3004,11 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
         for (auto& p : g_plugins)
             if (p.GetCount && p.GetString && !p.broken)
                 for (int i = 0; i < p.GetCount(); ++i) pool.push_back(FromAnsi(p.GetString(i)));
+        // v0.55: dead-alias visibility - show section header when dead aliases exist
+        if (dead > 0) {
+            LogInfo(L"DEAD ALIASES - " + std::to_wstring(dead) + L" dead aliases found - running config audit...");
+        }
+
         for (size_t i = 0; i < g_aliases.size(); ++i) {
             const Alias& a = g_aliases[i];
             for (size_t j = i + 1; j < g_aliases.size(); ++j)
@@ -3581,6 +3590,39 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             SendMessageW(g_edit, EM_SETSEL, 0, -1);
             PlayTypeSound(opened ? 8 : 2);
             g_internalAnswer = true;
+        }
+    } else if (c == L"/jumpto") {
+        // v0.55: console-menu entry lands here with no argument -> usage hint;
+        // typed `/jumpto <path>` shares the utility word's headless-safe path fill.
+        RunJumpTo(RestWords(line), mainWnd);
+    } else if (c == L"/quicksearch") {
+        // v0.55: read-only cross-source search (aliases, plugin words, history).
+        // Pure read, so it stays fully functional under TYPEBOX_HEADLESS=1.
+        std::wstring q = Lower(Trim(RestWords(line)));
+        if (q.empty()) {
+            InternalAnswer(mainWnd,
+                std::wstring(L"quicksearch: ") + (g_quicksearchEnabled ? L"on" : L"off") +
+                L" | usage: /quicksearch <text> (tray toggles QuickSearch)");
+            LogInfo(L"quicksearch: status " + std::wstring(g_quicksearchEnabled ? L"on" : L"off"));
+        } else {
+            std::vector<std::wstring> hits;
+            auto match = [&](const std::wstring& tag, const std::wstring& text) {
+                if (hits.size() >= 8) return;
+                if (Lower(text).find(q) != std::wstring::npos)
+                    hits.push_back(tag + text);
+            };
+            for (const auto& a : g_aliases) match(L"alias:", a.name);
+            for (const auto& p : g_plugins)
+                if (p.GetCount && p.GetString && PluginLoadAllowed(p) && !p.broken)
+                    for (int i = 0; i < p.GetCount(); ++i)
+                        match(L"word:", FromAnsi(p.GetString(i)));
+            for (size_t i = g_history.size(); i > 0 && hits.size() < 8; --i)
+                match(L"hist:", g_history[i - 1]);
+            std::wstring ans = L"quicksearch: " + q + L" -> " +
+                               std::to_wstring((int)hits.size()) + L" hit(s)";
+            for (size_t i = 0; i < hits.size(); ++i) ans += L" | " + hits[i];
+            LogInfo(ans);
+            InternalAnswer(mainWnd, ans);
         }
     } else if (c == L"/hide") {
         HideBox(mainWnd);
@@ -4375,6 +4417,83 @@ static int ParseIntsCSV(wchar_t* s, int* out, int max) {
     return n;
 }
 
+// v0.55 "jumpto" (ROADMAP parking lot, Wox quick-jump signal): fill the path
+// edit of an active standard file dialog (#32770) in another process from the
+// console. WM_SETTEXT on an explicitly typed line only; under
+// TYPEBOX_HEADLESS=1 it is a dry-run ("would fill ...") with zero cross-process
+// effects. SendMessageTimeout keeps a hung dialog from stalling the host, and
+// UIPI denial is reported honestly instead of crashing or using SendInput.
+struct JumpFillCtx {
+    const std::wstring* path;
+    HWND edit;
+};
+static BOOL CALLBACK JumpChildCb(HWND h, LPARAM lp) {
+    JumpFillCtx* c = (JumpFillCtx*)lp;
+    wchar_t cls[64] = {};
+    GetClassNameW(h, cls, 64);
+    if (_wcsicmp(cls, L"Edit") != 0) return TRUE;
+    DWORD_PTR res = 0;
+    if (SendMessageTimeoutW(h, WM_SETTEXT, 0, (LPARAM)c->path->c_str(),
+                            SMTO_ABORTIFHUNG, 400, &res) && res) {
+        c->edit = h;
+        return FALSE;                       // first Edit that accepts the text wins
+    }
+    return TRUE;
+}
+
+struct JumpTopCtx {
+    const std::wstring* path;
+    HWND dialog;
+    HWND edit;
+};
+static BOOL CALLBACK JumpTopCb(HWND h, LPARAM lp) {
+    JumpTopCtx* c = (JumpTopCtx*)lp;
+    if (!IsWindowVisible(h)) return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid == GetCurrentProcessId()) return TRUE;   // never touch our own dialogs
+    wchar_t cls[64] = {};
+    GetClassNameW(h, cls, 64);
+    if (_wcsicmp(cls, L"#32770") != 0) return TRUE;
+    JumpFillCtx fc = { c->path, nullptr };
+    EnumChildWindows(h, JumpChildCb, (LPARAM)&fc);
+    if (fc.edit) {
+        c->dialog = h; c->edit = fc.edit;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static bool TryFillFileDialogPath(const std::wstring& path, HWND& outDlg) {
+    JumpTopCtx c = { &path, nullptr, nullptr };
+    EnumWindows(JumpTopCb, (LPARAM)&c);
+    outDlg = c.dialog;
+    return c.edit != nullptr;
+}
+
+static int RunJumpTo(const std::wstring& rest, HWND mainWnd) {
+    std::wstring target = Trim(rest);
+    if (target.empty()) {
+        InternalAnswer(mainWnd, L"jumpto: usage - jumpto <path> (fills the active file dialog)");
+        LogInfo(L"jumpto: usage");
+        return EXC_PLUGIN;
+    }
+    if (g_headless) {
+        LogInfo(L"headless: would fill " + target);
+        InternalAnswer(mainWnd, L"jumpto: [headless] would fill " + target);
+        return EXC_PLUGIN;
+    }
+    HWND dlg = nullptr;
+    if (TryFillFileDialogPath(target, dlg)) {
+        LogInfo(L"jumpto: filled " + target);
+        InternalAnswer(mainWnd, L"jumpto: filled " + target);
+    } else {
+        LogInfo(L"jumpto: no writable #32770 file dialog found for " + target);
+        InternalAnswer(mainWnd, L"jumpto: no active file dialog (or blocked by UIPI) - " + target);
+    }
+    return EXC_PLUGIN;
+}
+
 static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
     std::wstring w = Lower(FirstWord(line));
     std::wstring rest = Trim(RestWords(line));
@@ -4817,6 +4936,8 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
         ShowAnswer(mainWnd, ans);
         return EXC_PLUGIN;
     }
+
+    if (w == L"jumpto") return RunJumpTo(rest, mainWnd);
 
     return EXC_NONE;
 }
@@ -5302,6 +5423,63 @@ static void TrackPathUse(const std::wstring& line, HWND mainWnd) {
     }
 }
 
+// v0.55: `--add=<target>` (Explorer "Add to TypeBox" verb and second-instance
+// CLI). Creates or updates one [Aliases] row with a name derived from the
+// target's file stem; pure config write on a user-typed/CLI line, dry-run
+// ("would add ...") under TYPEBOX_HEADLESS=1 with zero INI writes.
+static bool TryAddTarget(const std::wstring& line, HWND mainWnd) {
+    std::wstring t = Trim(line);
+    if (_wcsnicmp(t.c_str(), L"--add=", 6) != 0) return false;
+    std::wstring target = Trim(t.substr(6));
+    if (target.empty()) {
+        InternalAnswer(mainWnd, L"--add: usage - TypeBox.exe --add=\"C:\\path\\app.exe\"");
+        LogInfo(L"add: usage");
+        return true;
+    }
+    std::wstring raw = target;
+    if (raw.size() >= 2 && raw.front() == L'"' && raw.back() == L'"')
+        raw = raw.substr(1, raw.size() - 2);
+    size_t slash = raw.find_last_of(L"\\/");
+    std::wstring stem = slash == std::wstring::npos ? raw : raw.substr(slash + 1);
+    size_t dot = stem.rfind(L'.');
+    if (dot != std::wstring::npos) stem = stem.substr(0, dot);
+    std::wstring name;
+    for (wchar_t c : stem) {
+        if (iswalnum(c) || c == L'_' || c == L'-') name += (wchar_t)towlower(c);
+        else if (!name.empty()) name += L'_';
+    }
+    while (!name.empty() && name.back() == L'_') name.pop_back();
+    if (name.empty() || iswdigit(name[0])) name = L"a" + name;
+    if (name.empty()) name = L"target";
+    bool reserved = false;
+    for (auto hw : kHostWords)
+        if (_wcsicmp(name.c_str(), hw) == 0) { reserved = true; break; }
+    if (reserved || FindAlias(name)) name = L"a_" + name;
+    std::wstring action = (raw.find(L' ') != std::wstring::npos &&
+                           !(target.front() == L'"' && target.back() == L'"'))
+                        ? L"\"" + raw + L"\"" : raw;
+    bool existed = FindAlias(name) != nullptr;
+    if (g_headless) {
+        std::wstring msg = L"add: [headless] would " + std::wstring(existed ? L"update" : L"add") +
+                           L" alias " + name + L" -> " + action;
+        LogInfo(msg);
+        InternalAnswer(mainWnd, msg);
+        return true;
+    }
+    if (WritePrivateProfileStringW(L"Aliases", name.c_str(), action.c_str(),
+                                   g_iniPath.c_str())) {
+        LoadAliases();
+        std::wstring msg = L"add: " + std::wstring(existed ? L"updated" : L"added") +
+                           L" alias " + name + L" -> " + action;
+        LogInfo(msg);
+        InternalAnswer(mainWnd, msg);
+    } else {
+        LogError(L"add: failed to write [Aliases] " + name);
+        InternalAnswer(mainWnd, L"add: could not write TypeBox.ini");
+    }
+    return true;
+}
+
 static void Submit(HWND mainWnd) {
     // v0.53: consume the keep-open one-shot FIRST - every Submit exit path
     // (empty line, plugin answer, internal answer, bare su) must clear it so
@@ -5310,6 +5488,7 @@ static void Submit(HWND mainWnd) {
     g_keepOpenNext = false;
     std::wstring line = GetEditText(g_edit);
     if (line.empty()) return;
+    if (TryAddTarget(line, mainWnd)) return;       // v0.55: --add= (headless-safe)
     DdClose();
     g_hsrch = false;                          // v0.27: Enter ends search mode
     g_internalAnswer = false;
@@ -7340,7 +7519,9 @@ static void ShowTrayMenu(HWND hWnd) {
     AppendMenuW(menu, MF_STRING | (QuietNow() ? MF_CHECKED : 0), 5, L(STR_TRAY_DND));
     // v0.37 boot wave (ROADMAP #31): the two toggles people actually reach for.
     AppendMenuW(menu, MF_STRING | (g_set.fuzzy ? MF_CHECKED : 0), 6, L(STR_TRAY_FUZZY));
-    AppendMenuW(menu, MF_STRING, 7, L(STR_TRAY_NEXTTHEME));
+    // v0.55: quicksearch toggle
+    AppendMenuW(menu, MF_STRING | (g_quicksearchEnabled ? MF_CHECKED : 0), 7, L(STR_TRAY_QUICKSEARCH));
+    AppendMenuW(menu, MF_STRING, 8, L(STR_TRAY_NEXTTHEME));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 3, L(STR_TRAY_EXIT));
     if (!g_headless) SetForegroundWindow(hWnd); // so the menu dismisses on click-away
@@ -7355,7 +7536,7 @@ static void ShowTrayMenu(HWND hWnd) {
 enum { IDCT_UNDO = 9101, IDCT_CUT, IDCT_COPY, IDCT_PASTE, IDCT_SELALL,
        IDCT_SETTINGS, IDCT_ALIASES, IDCT_PLUGINS, IDCT_THEME, IDCT_LANG,
        IDCT_RELOAD, IDCT_INIDIR, IDCT_ABOUT, IDCT_HELP, IDCT_HIDE, IDCT_EXIT,
-       IDCT_ALIAS_FROM_LINE };
+       IDCT_ALIAS_FROM_LINE, IDCT_QUICKSEARCH, IDCT_JUMPTO };
 
 static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     HMENU menu = CreatePopupMenu();
@@ -7374,6 +7555,8 @@ static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDCT_RELOAD,   Lc(STR_CTX_RELOAD));
     AppendMenuW(menu, MF_STRING, IDCT_INIDIR,   Lc(STR_CTX_INIDIR));
+    AppendMenuW(menu, MF_STRING, IDCT_QUICKSEARCH, L(STR_TRAY_QUICKSEARCH));
+    AppendMenuW(menu, MF_STRING, IDCT_JUMPTO,   Lc(STR_CTX_JUMPTO));
     AppendMenuW(menu, MF_STRING, IDCT_ABOUT,    Lc(STR_CTX_ABOUT));
     AppendMenuW(menu, MF_STRING, IDCT_HELP,     Lc(STR_CTX_HELP));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -10228,7 +10411,14 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
             LogInfo(g_set.fuzzy ? L"tray: fuzzy on" : L"tray: fuzzy off");
             if (g_ddWnd) DdClose();                       // next DdUpdate rescans
         }
-        else if (LOWORD(wp) == 7) {                       // v0.37 tray: next theme
+        else if (LOWORD(wp) == 7) {                       // v0.55 tray: QuickSearch toggle
+            if (g_headless) { LogInfo(L"headless: would toggle quicksearch"); return 0; }
+            g_quicksearchEnabled = !g_quicksearchEnabled;
+            WritePrivateProfileStringW(L"Type", L"QuickSearch",
+                                       g_quicksearchEnabled ? L"1" : L"0", g_iniPath.c_str());
+            LogInfo(g_quicksearchEnabled ? L"quicksearch: on" : L"quicksearch: off");
+        }
+        else if (LOWORD(wp) == 8) {                       // v0.37 tray: next theme
             int n = ThemeCount();
             if (n > 0) {
                 int i = (ThemeFromName(g_set.theme) + 1) % n;
@@ -10243,7 +10433,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_ddWnd) InvalidateRect(g_ddWnd, nullptr, TRUE);
             }
         }
-        else if (LOWORD(wp) >= IDCT_UNDO && LOWORD(wp) <= IDCT_EXIT) {
+        else if (LOWORD(wp) >= IDCT_UNDO && LOWORD(wp) <= IDCT_JUMPTO) {
             // console context menu actions (v0.14)
             switch ((int)LOWORD(wp)) {
             case IDCT_UNDO:     SendMessageW(g_edit, EM_UNDO, 0, 0);        break;
@@ -10293,6 +10483,8 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
             case IDCT_LANG:     OpenSettings(hWnd, PG_LANG);                break;
             case IDCT_RELOAD:   RunInternal(L"/reread", hWnd);              break;
             case IDCT_INIDIR:   RunInternal(L"/inidir", hWnd);              break;
+            case IDCT_QUICKSEARCH: RunInternal(L"/quicksearch", hWnd); break;
+            case IDCT_JUMPTO: RunInternal(L"/jumpto", hWnd); break;
             case IDCT_ABOUT:    RunInternal(L"/about", hWnd);               break;
             case IDCT_HELP:     RunInternal(L"/help", hWnd);                break;
             case IDCT_HIDE:     HideBox(hWnd);                              break;
@@ -10429,6 +10621,8 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
                 wantOnb = true;
             if (_wcsicmp(argv[i], L"--perf") == 0)
                 wantPerf = true;
+            if (_wcsnicmp(argv[i], L"--add=", 6) == 0)
+                g_addTarget = argv[i] + 6;
         }
         if (argv) LocalFree(argv);
         // v0.38 self-test (ROADMAP #49): prove the starter-config writer in-process
@@ -10627,6 +10821,12 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
     AddTrayIcon(mainWnd, true);
     SetTrayVisual();                             // cozy badge replaces the default icon
+    if (!g_addTarget.empty()) {                  // v0.55: Explorer-verb --add=<target>
+        std::wstring addLine = L"--add=" + g_addTarget;
+        SetWindowTextW(g_edit, addLine.c_str());
+        Submit(mainWnd);
+        g_addTarget.clear();
+    }
     SetTimer(mainWnd, 2, 15000, nullptr);   // status bar clock refresh
     SetTimer(mainWnd, 79, 1000, nullptr);   // v0.34: scheduled scan (returns instantly when empty)
     if (g_set.showOnStart) ShowBox(mainWnd);

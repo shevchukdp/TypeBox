@@ -121,6 +121,8 @@ enum StrId {
     STR_SE_HYGIENE, STR_SE_TRUSTED,
     // alias Browse button (side table column 90, EN+RU compiled):
     STR_AL_BROWSE,
+    // v0.55 "jumpto + quicksearch" wave (side table columns 91-92, EN+RU compiled):
+    STR_TRAY_QUICKSEARCH, STR_CTX_JUMPTO,
     STR_LAST
 };
 
@@ -187,7 +189,9 @@ static const char* const kKeyNames[STR_LAST] = {
     nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
     nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
     nullptr, nullptr, nullptr,
-    "al_browse"
+    "al_browse",
+    nullptr,                       // placeholder: keeps the side-table tail aligned
+    "tray_quicksearch", "ctx_jumpto"
 };
 
 struct LangInfo { const wchar_t* code; const wchar_t* native; WORD langid; bool rtl; };
@@ -1004,79 +1008,79 @@ static const Pack* const kPacks[LANG_COUNT] = {
 
 // ------------------------------------------------------ console context menu strings
 // Kept as one compact table instead of 20 pack-tail appends (v0.14). Order of
-// columns == STR_CTX_UNDO .. STR_CTX_EXIT. C (=L"") falls back to English,
-// exactly like the sparse tails of the smaller packs.
-static const wchar_t* const kCtxItems[LANG_COUNT][17] = {
+// columns == STR_CTX_UNDO .. STR_CTX_EXIT, then STR_CTX_JUMPTO (v0.55).
+// C (=L"") falls back to English, exactly like the sparse tails of the smaller packs.
+static const wchar_t* const kCtxItems[LANG_COUNT][18] = {
 /* en */ { L"Undo", L"Cut", L"Copy", L"Paste", L"Select All",
            L"Settings...", L"Aliases...", L"Create alias from line...", L"Plugins...", L"Theme...", L"Language...",
            L"Reload config", L"Open config folder", L"About...", L"Help...",
-           L"Hide", L"Exit" },
+           L"Hide", L"Exit", L"Jump to..." },
 /* ru */ { L"Отменить", L"Вырезать", L"Копировать", L"Вставить", L"Выделить всё",
            L"Настройки…", L"Псевдонимы…", L"Создать псевдоним из строки…", L"Плагины…", L"Тема…", L"Язык…",
            L"Перечитать конфиг", L"Открыть папку конфига", L"О программе…",
-           L"Справка…", L"Скрыть", L"Выход" },
+           L"Справка…", L"Скрыть", L"Выход", L"Переход к..." },
 /* uk */ { L"Скасувати", L"Вирізати", L"Копіювати", L"Вставити", L"Виділити все",
            L"Параметри…", L"Псевдоніми…", L"Створити псевдонім із рядка…", L"Плагіни…", L"Тема…", L"Мова…",
            L"Перечитати конфіг", L"Відкрити теку конфіга", L"Про програму…",
-           L"Довідка…", L"Приховати", L"Вихід" },
+           L"Довідка…", L"Приховати", L"Вихід", L"Перехід до..." },
 /* de */ { L"Rückgängig", L"Ausschneiden", L"Kopieren", L"Einfügen", L"Alles markieren",
            L"Einstellungen…", L"Aliase…", L"Alias aus Zeile erstellen…", L"Plugins…", L"Design…", L"Sprache…",
            L"Konfig neu laden", L"Konfig-Ordner öffnen", L"Über…", L"Hilfe…",
-           L"Ausblenden", L"Beenden" },
+           L"Ausblenden", L"Beenden", L"Sprung zu..." },
 /* fr */ { L"Annuler", L"Couper", L"Copier", L"Coller", L"Tout sélectionner",
            L"Paramètres…", L"Alias…", L"Créer alias depuis la ligne…", L"Plugins…", L"Thème…", L"Langue…",
            L"Recharger la config", L"Ouvrir le dossier config", L"À propos…",
-           L"Aide…", L"Masquer", L"Quitter" },
+           L"Aide…", L"Masquer", L"Quitter", L"Sauter vers..." },
 /* es */ { L"Deshacer", L"Cortar", L"Copiar", L"Pegar", L"Seleccionar todo",
            L"Opciones…", L"Aliases…", L"Crear alias desde la línea…", L"Complementos…", L"Tema…", L"Idioma…",
            L"Recargar la config", L"Abrir carpeta de config", L"Acerca de…",
-           L"Ayuda…", L"Ocultar", L"Salir" },
+           L"Ayuda…", L"Ocultar", L"Salir", L"Saltar a..." },
 /* pt */ { L"Desfazer", L"Recortar", L"Copiar", L"Colar", L"Selecionar tudo",
            L"Configurações…", L"Atalhos…", L"Criar alias da linha…", L"Plugins…", L"Tema…", L"Idioma…",
            L"Recarregar a config", L"Abrir pasta da config", L"Sobre…", L"Ajuda…",
-           L"Ocultar", L"Sair" },
+           L"Ocultar", L"Sair", L"Pular para..." },
 /* it */ { L"Annulla", L"Taglia", L"Copia", L"Incolla", L"Seleziona tutto",
            L"Impostazioni…", L"Alias…", L"Crea alias dalla riga…", L"Plugin…", L"Tema…", L"Lingua…",
            L"Ricarica la config", L"Apri cartella config", L"Informazioni…",
-           L"Guida…", L"Nascondi", L"Esci" },
+           L"Guida…", L"Nascondi", L"Esci", L"Jump to..." },
 /* zh */ { L"撤销", L"剪切", L"复制", L"粘贴", L"全选",
            L"设置…", L"别名…", L"从行创建别名…", L"插件…", L"主题…", L"语言…",
-           L"重新载入配置", L"打开配置文件夹", L"关于…", L"帮助…", L"隐藏", L"退出" },
+           L"重新载入配置", L"打开配置文件夹", L"关于…", L"帮助…", L"隐藏", L"退出", L"跳转到..." },
 /* ja */ { L"元に戻す", L"切り取り", L"コピー", L"貼り付け", L"すべて選択",
            L"設定…", L"エイリアス…", L"行からエイリアスを作成…", L"プラグイン…", L"テーマ…", L"言語…",
            L"設定を再読み込み", L"設定フォルダーを開く", L"バージョン情報…",
-           L"ヘルプ…", L"隠す", L"終了" },
+           L"ヘルプ…", L"隠す", L"終了", L"ジャンプトゥ..." },
 /* ko */ { L"실행 취소", L"잘라내기", L"복사", L"붙여넣기", L"전체 선택",
            L"설정…", L"별칭…", L"줄에서 별칭 만들기…", L"플러그인…", L"테마…", L"언어…",
            L"설정 다시 읽기", L"설정 폴더 열기", L"정보…", L"도움말…",
-           L"숨기기", L"종료" },
+           L"숨기기", L"종료", L"이동..." },
 /* ar */ { L"تراجع", L"قص", L"نسخ", L"لصق", L"تحديد الكل",
            L"إعدادات…", L"أسماء مستعارة…", L"إنشاء اسم مستعار من السطر…", L"إضافات…", L"سمة…", L"لغة…",
            L"إعادة تحميل الإعدادات", L"فتح مجلد الإعدادات", L"حول البرنامج…",
-           L"مساعدة…", L"إخفاء", L"خروج" },
+           L"مساعدة…", L"إخفاء", L"خروج", L"الانتقال إلى..." },
 /* tr */ { L"Geri Al", L"Kes", L"Kopyala", L"Yapıştır", L"Tümünü Seç",
            L"Ayarlar…", L"Takma Adlar…", L"Satırdan takma ad oluştur…", L"Eklentiler…", L"Tema…", L"Dil…",
            L"Yapılandırmayı yenile", L"Yapılandırma klasörünü aç", L"Hakkında…",
-           L"Yardım…", L"Gizle", L"Çık" },
+           L"Yardım…", L"Gizle", L"Çık", L"Atla..." },
 /* pl */ { L"Cofnij", L"Wytn", L"Kopiuj", L"Wklej", L"Zaznacz wszystko",
            L"Ustawienia…", L"Aliasy…", L"Utwórz alias z wiersza…", L"Wtyczki…", L"Motyw…", L"Język…",
            L"Przeładuj konfigurację", L"Otwórz folder konfiguracji",
-           L"O programie…", L"Pomoc…", L"Ukryj", L"Wyjdź" },
+           L"O programie…", L"Pomoc…", L"Ukryj", L"Wyjdź", L"Przejdź..." },
 /* vi */ { L"Hoàn tác", L"Cắt", L"Sao chép", L"Dán", L"Chọn tất cả",
            L"Cài đặt…", L"Bí danh…", L"Tạo bí danh từ dòng…", L"Plugin…", L"Chủ đề…", L"Ngôn ngữ…",
            L"Nạp lại cấu hình", L"Mở thư mục cấu hình", L"Giới thiệu…",
-           L"Trợ giúp…", L"Ẩn", L"Thoát" },
+           L"Trợ giúp…", L"Ẩn", L"Thoát", L"Chuyển đến..." },
 /* hi */ { L"पूर्ववत करें", L"काटें", L"कॉपी करें", L"पेस्ट करें", L"सब चुनें",
            L"सेटिंग्स…", L"उपनाम…", L"लाइन से उपनाम बनाएँ…", L"प्लगइन…", L"थीम…", L"भाषा…",
            L"कॉन्फ़िग फिर लोड करें", L"कॉन्फ़िग फ़ोल्डर खोलें", L"परिचय…",
-           L"सहायता…", L"छिपाएँ", L"बाहर निकलें" },
+           L"सहायता…", L"छिपाएँ", L"बाहर निकलें", L"जम्प टू..." },
 /* id */ { L"Urungkan", L"Potong", L"Salin", L"Tempel", L"Pilih Semua",
            L"Pengaturan…", L"Alias…", L"Buat alias dari baris…", L"Plugin…", L"Tema…", L"Bahasa…",
            L"Muat ulang konfigurasi", L"Buka folder konfigurasi", L"Tentang…",
-           L"Bantuan…", L"Sembunyikan", L"Keluar" },
-/* sw */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
-/* af */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
-/* am */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
+           L"Bantuan…", L"Sembunyikan", L"Keluar", L"Lompat ke..." },
+/* sw */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
+/* af */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
+/* am */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C },
 };
 
 // v0.15 theme studio strings. Columns == STR_TH_BG .. STR_TH_PORTNOTE.
@@ -1142,7 +1146,7 @@ static const wchar_t* const kThItems[LANG_COUNT][9] = {
 // v0.23 pos + stayawake answers.
 // Columns == STR_EX_SCRIPTS .. STR_AL_BROWSE (update tail compiled EN+RU;
 // the other packs stop at column 8 and fall back to English, as before).
-static const wchar_t* const kExItems[LANG_COUNT][91] = {
+static const wchar_t* const kExItems[LANG_COUNT][93] = {
 /* en */ { L"Scripts\\ folder = commands", L"Confirm suspicious commands before running", L"script",
            L"Confirm dangerous commands (delete/format/shutdown)", L"Frecency ranking (most used goes first)",
            L"admin", L"su <command> - run it as administrator (UAC). Also: /su, sudo.",
@@ -1218,7 +1222,7 @@ static const wchar_t* const kExItems[LANG_COUNT][91] = {
                 L"Warn about hidden file types (double extension, bidi)",
                 L"Trusted folders (paths separated by ';'):",
                 // alias Browse button (column 90)
-                L"Browse" },
+                L"Browse", L"QuickSearch", C},
 /* ru */ { L"Папка Scripts\\ — команды", L"Подтверждать подозрительные команды", L"скрипт",
            L"Подтверждать опасные команды (удаление/format/shutdown)", L"Ранжирование по частоте (чаще используемые — выше)",
            L"админ", L"su <команда> — запустить от администратора (UAC). Также /su и sudo.",
@@ -1294,70 +1298,70 @@ static const wchar_t* const kExItems[LANG_COUNT][91] = {
                 L"Предупреждать о скрытых типах файлов (двойное расширение, bidi)",
                 L"Доверенные папки (пути через ';'):",
                 // alias Browse button (column 90)
-                L"Обзор" },
+                L"Обзор", L"Быстрый поиск", C},
 /* uk */ { L"Тека Scripts\\ — команди", L"Підтверджувати підозрілі команди", L"скрипт",
            L"Підтверджувати небезпечні команди (видалення/format/shutdown)", L"Ранжування за частотою (найуживаніші — вище)",
            L"адмін", L"su <команда> — запустити від адміністратора (UAC). Також /su та sudo.",
-           L"Використовувати UAC-підвищення для su-команд" },
+           L"Використовувати UAC-підвищення для su-команд", C, C},
 /* de */ { L"Ordner Scripts\\ = Befehle", L"Verdächtige Befehle vor dem Ausführen bestätigen", L"Skript",
            L"Gefährliche Befehle (Löschen/format/shutdown) bestätigen", L"Häufigkeits-Ranking (meistgenutzte zuerst)",
            L"Admin", L"su <Befehl> - als Administrator ausführen (UAC). Auch: /su, sudo.",
-           L"UAC-Elevation für su-Befehle verwenden" },
+           L"UAC-Elevation für su-Befehle verwenden", C, C},
 /* fr */ { L"Dossier Scripts\\ = commandes", L"Confirmer les commandes suspectes avant l'exécution", L"script",
            L"Confirmer les commandes dangereuses (suppression/format/shutdown)", L"Classement par fréquence (les plus utilisés d'abord)",
            L"admin", L"su <commande> - exécuter en administrateur (UAC). Aussi : /su, sudo.",
-           L"Utiliser l'élévation UAC pour les commandes su" },
+           L"Utiliser l'élévation UAC pour les commandes su", C, C},
 /* es */ { L"Carpeta Scripts\\ = comandos", L"Confirmar comandos sospechosos antes de ejecutar", L"script",
            L"Confirmar comandos peligrosos (borrado/format/shutdown)", L"Clasificación por uso (los más usados primero)",
            L"admin", L"su <comando> - ejecutar como administrador (UAC). También: /su, sudo.",
-           L"Usar elevación UAC para comandos su" },
+           L"Usar elevación UAC para comandos su", C, C},
 /* pt */ { L"Pasta Scripts\\ = comandos", L"Confirmar comandos suspeitos antes de executar", L"script",
            L"Confirmar comandos perigosos (exclusão/format/shutdown)", L"Classificação por uso (os mais usados primeiro)",
            L"admin", L"su <comando> - executar como administrador (UAC). Também: /su, sudo.",
-           L"Usar elevação UAC para comandos su" },
+           L"Usar elevação UAC para comandos su", C, C},
 /* it */ { L"Cartella Scripts\\ = comandi", L"Conferma i comandi sospetti prima dell'esecuzione", L"script",
            L"Conferma i comandi pericolosi (eliminazione/format/shutdown)", L"Classifica per utilizzo (i più usati prima)",
            L"admin", L"su <comando> - esegui come amministratore (UAC). Anche: /su, sudo.",
-           L"Usa elevazione UAC per i comandi su" },
+           L"Usa elevazione UAC per i comandi su", C, C},
 /* zh */ { L"Scripts\\ 文件夹 = 命令", L"运行前确认可疑命令", L"脚本",
            L"确认危险命令（删除/format/shutdown）", L"按使用频率排序（最常用优先）",
            L"管理员", L"su <命令> - 以管理员身份运行（UAC）。也可用 /su、sudo。",
-           L"su 命令使用 UAC 提权" },
+           L"su 命令使用 UAC 提权", C, C},
 /* ja */ { L"Scripts\\ フォルダ = コマンド", L"不審なコマンドは実行前に確認", L"スクリプト",
            L"危険なコマンド（削除/format/shutdown）を確認", L"使用頻度で並べ替え（よく使うものが上に）",
            L"管理者", L"su <コマンド> - 管理者として実行 (UAC)。/su、sudo も可。",
-           L"su コマンドに UAC 昇格を使用" },
+           L"su コマンドに UAC 昇格を使用", C, C},
 /* ko */ { L"Scripts\\ 폴더 = 명령", L"의심스러운 명령은 실행 전 확인", L"스크립트",
            L"위험한 명령(삭제/format/shutdown) 확인", L"사용 빈도 순 정렬(자주 쓰는 것 우선)",
            L"관리자", L"su <명령> - 관리자로 실행(UAC). /su, sudo도 가능.",
-           L"su 명령에 UAC 권한 상승 사용" },
+           L"su 명령에 UAC 권한 상승 사용", C, C},
 /* ar */ { L"مجلد Scripts\\ = أوامر", L"تأكيد الأوامر المشبوهة قبل التشغيل", L"نص برمجي",
            L"تأكيد الأوامر الخطرة (الحذف/format/shutdown)", L"ترتيب حسب الاستخدام (الأكثر استخدامًا أولاً)",
            L"مدير", L"su <أمر> - تشغيل كمسؤول (UAC). أيضًا: /su، sudo.",
-           L"استخدام رفع صلاحيات UAC لأوامر su" },
+           L"استخدام رفع صلاحيات UAC لأوامر su", C, C},
 /* tr */ { L"Scripts\\ klasörü = komutlar", L"Şüpheli komutları çalıştırmadan önce onayla", L"betik",
            L"Tehlikeli komutları (silme/format/shutdown) onayla", L"Sıklığa göre sırala (en çok kullanılan önce)",
            L"yönetici", L"su <komut> - yönetici olarak çalıştır (UAC). Ayrıca: /su, sudo.",
-           L"su komutları için UAC ile yetki yükselt" },
+           L"su komutları için UAC ile yetki yükselt", C, C},
 /* pl */ { L"Folder Scripts\\ = polecenia", L"Potwierdzaj podejrzane polecenia przed uruchomieniem", L"skrypt",
            L"Potwierdzaj niebezpieczne polecenia (usuwanie/format/shutdown)", L"Sortowanie po częstości (najczęściej używane na górze)",
            L"admin", L"su <polecenie> - uruchom jako administrator (UAC). Także: /su, sudo.",
-           L"Używaj podwyższania UAC dla poleceń su" },
+           L"Używaj podwyższania UAC dla poleceń su", C, C},
 /* vi */ { L"Thư mục Scripts\\ = lệnh", L"Xác nhận lệnh đáng ngờ trước khi chạy", L"tập lệnh",
            L"Xác nhận lệnh nguy hiểm (xóa/format/shutdown)", L"Xếp hạng theo tần suất (dùng nhiều lên đầu)",
            L"quản trị", L"su <lệnh> - chạy với quyền quản trị (UAC). Ngoài ra: /su, sudo.",
-           L"Dùng nâng quyền UAC cho lệnh su" },
+           L"Dùng nâng quyền UAC cho lệnh su", C, C},
 /* hi */ { L"Scripts\\ फ़ोल्डर = कमांड", L"चलाने से पहले संदिग्ध कमांड की पुष्टि करें", L"स्क्रिप्ट",
            L"खतरनाक कमांड (हटाना/format/shutdown) की पुष्टि करें", L"उपयोग आवृत्ति रैंकिंग (सबसे अधिक उपयोग ऊपर)",
            L"एडमिन", L"su <कमांड> - प्रशासक के रूप में चलाएँ (UAC). साथ ही /su, sudo.",
-           L"su कमांड के लिए UAC एलिवेशन प्रयोग करें" },
+           L"su कमांड के लिए UAC एलिवेशन प्रयोग करें", C, C},
 /* id */ { L"Folder Scripts\\ = perintah", L"Konfirmasi perintah mencurigakan sebelum dijalankan", L"skrip",
            L"Konfirmasi perintah berbahaya (hapus/format/shutdown)", L"Peringkat frekuensi (paling sering dipakai teratas)",
            L"admin", L"su <perintah> - jalankan sebagai administrator (UAC). Juga: /su, sudo.",
-           L"Gunakan eskalasi UAC untuk perintah su" },
-/* sw */ { C, C, C, C, C, C, C, C },
-/* af */ { C, C, C, C, C, C, C, C },
-/* am */ { C, C, C, C, C, C, C, C },
+           L"Gunakan eskalasi UAC untuk perintah su", C, C},
+/* sw */ { C, C, C, C, C, C, C, C, C, C},
+/* af */ { C, C, C, C, C, C, C, C, C, C},
+/* am */ { C, C, C, C, C, C, C, C, C, C},
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -1486,6 +1490,11 @@ static const wchar_t* Lc(int id) {
         if (x && *x) return x;
         return L"?";
     }
+    if (id == STR_CTX_JUMPTO) {                       // v0.55: context menu "Jump to..."
+        const wchar_t* x = kCtxItems[idx][17];
+        if (x && *x) return x;
+        return kCtxItems[LANG_EN][17];
+    }
     if (id >= STR_TH_BG && id <= STR_TH_PORTNOTE) {
         const wchar_t* x = kThItems[idx][id - STR_TH_BG];
         if (x && *x) return x;
@@ -1493,7 +1502,7 @@ static const wchar_t* Lc(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_AL_BROWSE) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_CTX_JUMPTO) {
         const wchar_t* x = kExItems[idx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail
@@ -1520,6 +1529,11 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
+    if (id == STR_CTX_JUMPTO) {                       // v0.55: context menu "Jump to..."
+        const wchar_t* x = kCtxItems[g_langIdx][17];
+        if (x && *x) return x;
+        return kCtxItems[LANG_EN][17];
+    }
     if (id >= STR_TH_BG && id <= STR_TH_PORTNOTE) {
         const wchar_t* x = kThItems[g_langIdx][id - STR_TH_BG];
         if (x && *x) return x;
@@ -1527,7 +1541,7 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_AL_BROWSE) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_CTX_JUMPTO) {
         const wchar_t* x = kExItems[g_langIdx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail

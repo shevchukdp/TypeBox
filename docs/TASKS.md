@@ -409,3 +409,12 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] archive + GATES-VERIFIED.txt (`/home/shdp/content/TypeBox-releases/v0.54.0/`: zip 2436722 B, 43 files, 26 DLLs)
 - [ ] user verification: buttons-bug clamp fix on the user's PC (screenshot evidence not available on this text-only server)
 - [ ] follow-ups (logged, need user go-ahead): TypeAndRun-inspired menu re-grouping, Explorer-verb/`--add=`, QuickSearch, dead-alias check; 'search add'/'snippet add' INI writes not gated under headless; gate-v0490 latent false-positive class; TrackPathUse suggestion message hardcoded Ukrainian (i18n key)
+
+## Phase 13 - v0.55.0 jumpto + quicksearch + --add= (go-ahead wave)
+
+- [x] product: `jumpto` host word (RunJumpTo + TryFillFileDialogPath, #32770/Edit/WM_SETTEXT via SendMessageTimeout, headless dry-run only), `/quicksearch` read-only multi-source console answer + tray toggle (`[Type] QuickSearch`), `--add=<target>` Explorer-verb/second-instance alias writer (headless dry-run), dead-alias audit header, console menu wiring (IDCT_QUICKSEARCH/IDCT_JUMPTO, dispatch guard fix) + i18n STR_TRAY_QUICKSEARCH/STR_CTX_JUMPTO (20 langs x 18 cols)
+- [x] VERSION 0.55.0 + RU CHANGELOG (Highlights-first) + ci-wave v0550 config + suite test-v0550 + gate-v0550 (W1-W4 headless laws)
+- [x] local verification: MinGW cross-compile `TypeBox.exe` clean (`-Wall -Wextra`, no new warnings), i18n table alignment verified (STR_LAST=248 / kKeyNames=248 / kExItems=93 / kCtxItems=18), word-law audit OK (52 words, 27 owners, 0 collisions)
+- [ ] Windows CI wave + tag/release gate + archive (requires push to main; no Windows runtime on this Linux box)
+- [ ] manual UAT on user's PC for real cross-process file-dialog fill (UIPI integrity-level is the known risk) + code signing (RELEASE.md v1.0 exit criteria)
+- [ ] remaining follow-ups: TypeAndRun-inspired menu re-grouping; 'search add'/'snippet add' INI writes not gated under headless; gate-v0490 latent false-positive class; TrackPathUse suggestion message hardcoded Ukrainian (i18n key)

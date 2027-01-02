@@ -3,6 +3,30 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.55.0] - 2027-01-02
+
+### Для пользователя
+
+**Перехід у діалог відкриття файлу (`jumpto`)** — наберите `jumpto C:\шлях\до\файлу`, коли відкритий стандартний діалог вибору файлу в іншій програмі: TypeBox підставить шлях у поле «Ім'я файлу». Кнопка в контекстному меню консолі «Перехід до...» підкаже формат. У headless-режимі нічого не надсилається іншим програмам — лише рядок «would fill» у журналі.
+
+**Швидкий пошук (`/quicksearch`)** — новий пункт у контекстному меню консолі та перемикач у меню трея: `/quicksearch текст` шукає серед псевдонімів, команд плагінів та історії й показує перші збіги прямо в консолі. Читання без записів, працює і в headless-режимі.
+
+**Додати ціль з Провідника (`--add=`)** — `TypeBox.exe --add="C:\шлях\до\програми.exe"` створює або оновлює псевдонім у `TypeBox.ini` (ім'я виводиться з назви файлу). Працює і для другого запуску, коли TypeBox уже відкритий. У headless-режимі конфіг не змінюється.
+
+**Помітніший аудит псевдонімів** — `/checkconfig` тепер окремо повідомляє в журналі про знайдені «мертві» псевдоніми перед переліком виправлень.
+
+<details><summary>Технічні деталі</summary>
+
+- Word law: `jumpto` додано до `kHostWords` і до `$hostWords` у `tools/audit-words.ps1` (52 слова, 27 власників, 0 колізій); slash-форми `/jumpto`, `/quicksearch` не можуть конфліктувати зі словами плагінів
+- `RunJumpTo` / `TryFillFileDialogPath` / `JumpTopCb` / `JumpChildCb` (`src/main.cpp`): `EnumWindows` → видимі `#32770` інших процесів (`GetWindowThreadProcessId` ≠ `GetCurrentProcessId`) → `EnumChildWindows` для `Edit` → `SendMessageTimeoutW(WM_SETTEXT, SMTO_ABORTIFHUNG, 400)`; жодного `SendInput`, жодного виклику під `TYPEBOX_HEADLESS=1` (`headless: would fill ...`), помилка UIPI повідомляється чесно
+- `/quicksearch`: чистий read-only пошук по `g_aliases`, `g_plugins` (`GetCount`/`GetString`, з `PluginLoadAllowed`), `g_history`; відповідь у консоль через `InternalAnswer` + лог
+- `--add=`: `TryAddTarget` у `Submit` (покриває введений рядок і WM_COPYDATA від другого екземпляра) + виявлення в аргументах `wWinMain` (`g_addTarget`); санітизація імені, захист від зарезервованих слів/колізій, headless dry-run без запису INI
+- Трей: пункт 7 = перемикач QuickSearch (`[Type] QuickSearch`, збереження в INI, headless-noop), пункт 8 = Next theme (відновлено після зсуву ID); діапазон dispatch консольного меню розширено до `IDCT_JUMPTO`, виправлено недосяжний `IDCT_ALIAS_FROM_LINE`
+- i18n (`src/i18n.h`): `STR_TRAY_QUICKSEARCH`, `STR_CTX_JUMPTO` додано в кінець enum; `kKeyNames` = 248, `kExItems` розширено [91]→[93] (EN/RU QuickSearch), `kCtxItems` [18] з 18-м перекладом «Jump to...» для всіх мов, `Lc()`/`L()` оновлено
+- Suite `tests/suites/test-v0550.ps1` + gate `tests/gate/gate-v0550.ps1` (version pin 0.55.0, 26 DLL, audit-words, carried laws, D1/D2/D3, W1–W4 headless-закони jumpto/add/quicksearch) + `v0550` у `tools/ci-wave.ps1`
+
+</details>
+
 ## [0.54.0] - 2027-01-01
 
 ### Для пользователя

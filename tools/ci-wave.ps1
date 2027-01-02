@@ -32,6 +32,7 @@ function Get-WaveConfig {
         'v0520' { return @{ Word = 'hotkeys'; Cmd = 'hotkeys'; Headline = 'hotkeys wave - the printable cheat sheet: every keyboard contract in one line (summon hotkey + mode, Alt+1..9, chords, favorites, search)'; Out = 'docs/screenshots/shot-hotkeys.png'; Shot = 'hotkeys' } }
         'v0530' { return @{ Word = 'keepopen'; Cmd = 'Ctrl+Enter'; Headline = 'keep-open wave - Ctrl+Enter runs the line, the console stays open (the launch path skips HideBox; auto-hide timer untouched)'; Out = 'docs/screenshots/shot-keepopen.png'; Shot = 'keepopen' } }
         'v0540' { return @{ Word = 'uxbatch'; Cmd = ''; Headline = 'UX batch wave - context-menu alias-from-line + Tab navigation + settings-dialog clamp + frequent-path alias suggestion (headless no-op) + distribution hygiene (no shipped INI)'; Out = 'docs/screenshots/shot-uxbatch.png'; Shot = 'uxbatch' } }
+        'v0550' { return @{ Word = 'jumpto'; Cmd = ''; Headline = 'jumpto wave - file-dialog quick-jump + QuickSearch tray/toggle + --add= CLI + dead-alias audit header (all headless-safe)'; Out = 'docs/screenshots/shot-jumpto.png'; Shot = 'uxbatch' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
