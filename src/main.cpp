@@ -98,6 +98,7 @@ struct Settings {
     bool autoHideFocus = true;  // v0.38: AutoHide re-arms while the console itself is focused
     bool dwmTint       = true;  // v0.38 (RI3 #216): DWM caption/border follow the theme
     bool dragMove = true;      // [Show] DragMove: status strip doubles as drag handle (v0.19)
+    bool autoStart = false;    // v0.57 Settings checkbox draft (registry-backed, not INI)
     // [Exec]
     bool execInternal = true, execAliases = true, execWww = true,
          execEmail = true, execFiles = true, execShell = true, execPlugins = true;
@@ -4531,6 +4532,54 @@ static int RunJumpTo(const std::wstring& rest, HWND mainWnd) {
     return EXC_PLUGIN;
 }
 
+// v0.57: one registry choke point shared by the Settings autostart checkbox.
+// Reading stays allowed under headless (inert); writes NEVER happen there.
+static bool AutoStartEnabled() {
+    bool on = false;
+    HKEY hk;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                      L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
+                      KEY_READ | KEY_WOW64_64KEY, &hk) == ERROR_SUCCESS) {
+        on = RegQueryValueExW(hk, L"TypeBox", nullptr, nullptr, nullptr, nullptr)
+             == ERROR_SUCCESS;
+        RegCloseKey(hk);
+    }
+    return on;
+}
+
+static void AutoStartApply(bool on) {
+    const wchar_t* kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    if (g_headless) {
+        LogInfo(on ? L"autostart: [headless] would write HKCU Run"
+                   : L"autostart: [headless] would delete HKCU Run");
+        return;
+    }
+    if (on) {
+        HKEY hk;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr, 0,
+                            KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
+            wchar_t exe[MAX_PATH * 2] = {};
+            GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+            std::wstring val = L"\"" + std::wstring(exe) + L"\"";
+            LONG rr = RegSetValueExW(hk, L"TypeBox", 0, REG_SZ,
+                (const BYTE*)val.c_str(), (DWORD)((val.size() + 1) * sizeof(wchar_t)));
+            RegCloseKey(hk);
+            LogInfo(rr == ERROR_SUCCESS ? L"autostart: on (HKCU Run)"
+                                        : L"autostart: registry write failed");
+        } else {
+            LogInfo(L"autostart: registry open failed");
+        }
+    } else {
+        HKEY hk;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0,
+                          KEY_SET_VALUE | KEY_WOW64_64KEY, &hk) == ERROR_SUCCESS) {
+            RegDeleteValueW(hk, L"TypeBox");          // missing value = fine
+            RegCloseKey(hk);
+        }
+        LogInfo(L"autostart: off");
+    }
+}
+
 static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
     std::wstring w = Lower(FirstWord(line));
     std::wstring rest = Trim(RestWords(line));
@@ -7603,6 +7652,7 @@ enum { IDCT_UNDO = 9101, IDCT_CUT, IDCT_COPY, IDCT_PASTE, IDCT_SELALL,
 
 static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     HMENU menu = CreatePopupMenu();
+    LogInfo(L"ctxmenu: menu built");
     AppendMenuW(menu, MF_STRING, IDCT_UNDO,    Lc(STR_CTX_UNDO));
     AppendMenuW(menu, MF_STRING, IDCT_CUT,     Lc(STR_CTX_CUT));
     AppendMenuW(menu, MF_STRING, IDCT_COPY,    Lc(STR_CTX_COPY));
@@ -7641,7 +7691,12 @@ static void ShowConsoleMenu(HWND hWnd, POINT pt) {
         (IsClipboardFormatAvailable(CF_TEXT) ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(menu, IDCT_SELALL, MF_BYCOMMAND |
         (GetWindowTextLengthW(g_edit) ? MF_ENABLED : MF_GRAYED));
-    if (!g_headless) SetForegroundWindow(hWnd);   // click-away dismisses, like the tray menu
+    if (g_headless) {
+        LogInfo(L"ctxmenu: headless popup suppressed");
+        DestroyMenu(menu);
+        return;
+    }
+    SetForegroundWindow(hWnd);   // click-away dismisses, like the tray menu
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hWnd, nullptr);
     DestroyMenu(menu);
 }
@@ -7919,6 +7974,22 @@ static HWND MkButton(HWND host, const wchar_t* t, int x, int y, int w, UINT id =
     return c;
 }
 
+// v0.57: top-row button width sized to the localized label (long locales are
+// no longer clipped at the fixed 75 px) and never below the old minimum.
+static int DialogButtonWidth(const wchar_t* label) {
+    int w = Sc(g_setDpi, 75);
+    HDC dc = GetDC(nullptr);
+    HFONT old = g_uiFont ? (HFONT)SelectObject(dc, g_uiFont) : nullptr;
+    SIZE sz = {};
+    if (GetTextExtentPoint32W(dc, label, (int)wcslen(label), &sz)) {
+        int need = sz.cx + Sc(g_setDpi, 24);
+        if (need > w) w = need;
+    }
+    if (old) SelectObject(dc, old);
+    ReleaseDC(nullptr, dc);
+    return w;
+}
+
 // Dialog button ids (GWLP_ID) — dispatch must never depend on localized text.
 enum { IDB_OK = 101, IDB_APPLY, IDB_CANCEL,
        IDB_AL_ADD, IDB_AL_UPDATE, IDB_AL_DELETE,
@@ -7931,7 +8002,8 @@ enum { IDB_OK = 101, IDB_APPLY, IDB_CANCEL,
        IDB_PL_RELOAD,               // v0.36 hot reload (append-only from here down:
                                     // every earlier id keeps its numeric value)
        IDB_AL_BROWSE,               // alias Browse button
-       IDT_AL_NAME, IDT_AL_ACTION }; // alias edits testable by GWLP_ID
+       IDT_AL_NAME, IDT_AL_ACTION,  // alias edits testable by GWLP_ID
+       IDT_AUTOSTART };             // v0.57 autostart checkbox (append-only)
 
 static std::wstring GetText(HWND h) {
     int n = GetWindowTextLengthW(h);
@@ -8715,8 +8787,11 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 if (bid == IDB_TH_DEL)    { ThDeleteSel(); return 0; }
                 if (bid == IDB_OK || bid == IDB_APPLY) {
                     UiCollect();
+                    bool wantAutoStart = g_draft.autoStart;
                     WriteDraftIni();
                     g_set = g_draft; g_hotkey = g_draftHk; g_aliases = g_draftAliases;
+                    if (wantAutoStart != AutoStartEnabled())
+                        AutoStartApply(wantAutoStart);   // headless: dry-run log only
                     LiveApply((HWND)GetWindowLongPtrW(h, GWLP_HWNDPARENT));
                     if (bid == IDB_OK) DestroyWindow(h);
                     else UiLoad();
@@ -8989,6 +9064,14 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     CkB(g_setPage[PG_APPEAR], L(STR_AP_FOLLOWFOCUS), 16, y, &Settings::followFocus);    y += 24;
     CkB(g_setPage[PG_APPEAR], L(STR_AP_AUTOHIDEFOCUS), 16, y, &Settings::autoHideFocus); y += 24;
     CkB(g_setPage[PG_APPEAR], L(STR_AP_DWMTINT), 16, y, &Settings::dwmTint);            y += 28;
+    {
+        HWND c = MkCheck(g_setPage[PG_APPEAR], L(STR_AP_AUTOSTART), 16, y, 380);
+        SetWindowLongPtrW(c, GWLP_ID, IDT_AUTOSTART);
+        Bind([c]{ SendMessageW(c, BM_SETCHECK,
+                 AutoStartEnabled() ? BST_CHECKED : BST_UNCHECKED, 0); },
+             [c]{ g_draft.autoStart = SendMessageW(c, BM_GETCHECK, 0, 0) == BST_CHECKED; });
+    }
+    y += 26;
     MkLabel(g_setPage[PG_APPEAR], L(STR_AP_PRIORITY), 16, y + 2);
     {
         const wchar_t* it[] = { L"idle", L"normal", L"high", L"realtime" };
@@ -9368,9 +9451,31 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     EnginesFillList();
     if (!g_draftEngines.empty()) EnginesEditRow(0);
 
-    MkButton(g_setWnd, L(STR_OK),     380, 380, 75, IDB_OK);
-    MkButton(g_setWnd, L(STR_APPLY),  461, 380, 75, IDB_APPLY);
-    MkButton(g_setWnd, L(STR_CANCEL), 542, 380, 75, IDB_CANCEL);
+    // v0.57 buttons-bug root cause: child windows default to the BOTTOM of the
+    // z-order, so the older page containers painted over / hit-tested in front
+    // of the newer buttons (their y=380..404 sat INSIDE the pages' y=8..448).
+    // Place the row below the page container (bottom-right of the client) and
+    // size each button to its localized label.
+    {
+        const wchar_t* labels[3] = { L(STR_OK), L(STR_APPLY), L(STR_CANCEL) };
+        const UINT ids[3] = { IDB_OK, IDB_APPLY, IDB_CANCEL };
+        RECT cr; GetClientRect(g_setWnd, &cr);
+        int pad = Sc(g_setDpi, 12), gap = Sc(g_setDpi, 6), bh = Sc(g_setDpi, 24);
+        int btnW[3] = { DialogButtonWidth(labels[0]),
+                       DialogButtonWidth(labels[1]),
+                       DialogButtonWidth(labels[2]) };
+        int totalW = btnW[0] + gap + btnW[1] + gap + btnW[2];
+        int bx = cr.right - pad - totalW;
+        if (bx < 0) bx = 0;
+        int by = cr.bottom - pad - bh;
+        if (by < 0) by = 0;
+        for (int i = 0; i < 3; ++i) {
+            HWND b = MkButton(g_setWnd, labels[i], 380, 380, 75, ids[i]);
+            SetWindowPos(b, nullptr, bx, by, btnW[i], bh,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            bx += btnW[i] + gap;
+        }
+    }
 
     // plugin rows from the discovered set + [PluginState] overrides
     g_plRows.clear();
@@ -9402,8 +9507,10 @@ static void SettingsCreate(HWND mainWnd, int startPage) {
     if (g_headless)
         SetWindowPos(g_setWnd, nullptr, -32000, -32000, 0, 0,
                      SWP_NOSIZE | SWP_NOACTIVATE);   // off-screen, focus untouched
-    else
+    else {
         SetForegroundWindow(g_setWnd);
+        SetFocus(g_setSearch);                   // Tab enters the dialog chain
+    }
 }
 
 // ---------------------------------------------------------------- INI + apply
@@ -9634,7 +9741,10 @@ static void OpenSettings(HWND mainWnd, int page) {
     if (g_setWnd) {                        // already open: raise + switch page
         SendMessageW(g_setList, LB_SETCURSEL, page, 0);
         SettingsShowPage(page);
-        if (!g_headless) SetForegroundWindow(g_setWnd);
+        if (!g_headless) {
+            SetForegroundWindow(g_setWnd);
+            SetFocus(g_setSearch);
+        }
         return;
     }
     SettingsCreate(mainWnd, page);
@@ -9698,6 +9808,18 @@ static LRESULT CALLBACK EditProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
                                  UINT_PTR id, DWORD_PTR ref) {
     HWND mainWnd = (HWND)ref;
     (void)id;
+    // Right-click on the edit child: without this guard DefSubclassProc lets
+    // the EDIT control pop the stock Windows Edit menu (Undo/Cut/Copy/IME).
+    if (msg == WM_CONTEXTMENU) {
+        if (!g_visible) return 0;
+        int sx = (int)(short)LOWORD(lp), sy = (int)(short)HIWORD(lp);
+        POINT pt;
+        if (sx == -1 && sy == -1) GetCursorPos(&pt);   // keyboard Menu key
+        else { pt.x = sx; pt.y = sy; }
+        LogInfo(L"ctxmenu: edit right-click handled");
+        ShowConsoleMenu(mainWnd, pt);
+        return 0;
+    }
     // hand-drawn cue banner: EM_SETCUEBANNER needs the v6 common-controls
     // manifest this .rc-less build carries no, and would not reach PrintWindow
     // screenshots either (UX review B1: the four keys must teach themselves)
@@ -10503,14 +10625,15 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         else if (LOWORD(wp) >= IDCT_UNDO && LOWORD(wp) <= IDCT_JUMPTO) {
             // console context menu actions (v0.14)
+            bool openedSettings = false;
             switch ((int)LOWORD(wp)) {
             case IDCT_UNDO:     SendMessageW(g_edit, EM_UNDO, 0, 0);        break;
             case IDCT_CUT:      SendMessageW(g_edit, WM_CLEAR, 0, 0);       break;
             case IDCT_COPY:     SendMessageW(g_edit, WM_COPY, 0, 0);        break;
             case IDCT_PASTE:    SendMessageW(g_edit, WM_PASTE, 0, 0);       break;
             case IDCT_SELALL:   SendMessageW(g_edit, EM_SETSEL, 0, -1);     break;
-            case IDCT_SETTINGS: OpenSettings(hWnd, PG_APPEAR);              break;
-            case IDCT_ALIASES:  OpenSettings(hWnd, PG_ALIASES);             break;
+            case IDCT_SETTINGS: OpenSettings(hWnd, PG_APPEAR); openedSettings = true; break;
+            case IDCT_ALIASES:  OpenSettings(hWnd, PG_ALIASES); openedSettings = true; break;
             case IDCT_ALIAS_FROM_LINE: {
                 // Create alias from current console line: use the typed path as action,
                 // derive alias name from the executable filename.
@@ -10535,6 +10658,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                         }
                         // Open settings at aliases page and pre-fill
                         OpenSettings(hWnd, PG_ALIASES);
+                        openedSettings = true;
                         // The AliasesEditRow will be called when the new row is added
                         // We'll add the new alias to draft and edit it
                         g_draftAliases.push_back({name, t, L"", SW_SHOWNORMAL});
@@ -10546,9 +10670,9 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 break;
             }
-            case IDCT_PLUGINS:  OpenSettings(hWnd, PG_PLUGINS);             break;
-            case IDCT_THEME:    OpenSettings(hWnd, PG_THEME);               break;
-            case IDCT_LANG:     OpenSettings(hWnd, PG_LANG);                break;
+            case IDCT_PLUGINS:  OpenSettings(hWnd, PG_PLUGINS); openedSettings = true; break;
+            case IDCT_THEME:    OpenSettings(hWnd, PG_THEME); openedSettings = true; break;
+            case IDCT_LANG:     OpenSettings(hWnd, PG_LANG); openedSettings = true; break;
             case IDCT_RELOAD:   RunInternal(L"/reread", hWnd);              break;
             case IDCT_INIDIR:   RunInternal(L"/inidir", hWnd);              break;
             case IDCT_QUICKSEARCH: RunInternal(L"/quicksearch", hWnd); break;
@@ -10558,7 +10682,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp) {
             case IDCT_HIDE:     HideBox(hWnd);                              break;
             case IDCT_EXIT:     DestroyWindow(hWnd);                        break;
             }
-            if (g_visible && g_edit) SetFocus(g_edit);
+            if (!g_headless && g_visible && g_edit && !openedSettings) SetFocus(g_edit);
             return 0;
         }
         return 0;

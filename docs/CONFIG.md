@@ -250,6 +250,9 @@ next keystroke.
   offline-first law covers the registry: under `TYPEBOX_HEADLESS` nothing is
   ever written — the answer is `would write` / `would delete`; `status` is a
   read and always answers truthfully.
+- **Settings → Appearance** — the same switch exists as an *Autostart with Windows*
+  checkbox on the Appearance page; it reads and writes the same `TypeBox` value under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (OK/Apply write it, Cancel does not).
 - **`Data\<dll>\`** — the host pre-creates this folder next to the exe for every
   enabled plugin: the portable, writable home plugin authors should use instead
   of inventing `%APPDATA%` paths.
@@ -682,6 +685,9 @@ The caption and border wear the current theme (v0.38, optional `dwmapi`;
 `/config` opens the alias editor page directly; `/openconfig` opens the raw file.
 The dialog position is remembered in `[Coordinates] SettingsX/SettingsY`.
 Everything remains pure INI — hand-editing the file and `/reread` still works.
+Right-clicking the console input opens TypeBox's own menu (edit operations,
+alias-from-line, `jumpto`, QuickSearch, Settings and app actions) instead of the
+stock Windows Edit menu (v0.57).
 
 ## Migration from TypeAndRun
 | Legacy | TypeBox |

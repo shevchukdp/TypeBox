@@ -58,6 +58,13 @@
  *                               with control id <id>, UTF-8    -> set_id / id_not_found
  *   clickid <id>                BM_CLICK the Settings child with GWLP_ID <id> -> clicked=<id> r=<lresult>
  *   gettextid <id>              WM_GETTEXT UTF-8 from Settings child with GWLP_ID <id> -> textid=[%s] r=%ld
+ *   btninfo <id>                v0.57 Settings button rect + hit-test (ChildWindowFromPointEx)
+ *                               + visibility/tabstop -> btninfo id=%d rect=... hitid=%d ... vis=%d tab=%d
+ *   setcheck <id> <0|1>         BM_SETCHECK on Settings checkbox with GWLP_ID <id> -> setcheck ...
+ *   getcheck <id>               BM_GETCHECK on Settings checkbox with GWLP_ID <id> -> check id=%d state=%ld
+ *   editctx                     WM_CONTEXTMENU sent to the main EDIT (not the frame) -> editctx ...
+ *   ctxid <id>                  WM_COMMAND <id> to the main window (context-menu dispatch probe)
+ *                               -> ctxid id=%d ok=%ld r=%ld
  *   dpichg <dpi>                WM_APP+31: pretend a DPI change        -> dpichg %d applied
  *   fontinfo                    WM_APP+32: font metrics log line   -> fontinfo logged
  *   uia [dd]                    v0.48: UIA client dump - root Name/ct +
@@ -522,6 +529,76 @@ int main(int argc, char** argv) {
             LONG_PTR r = SendMessageTimeoutW(g_idFound, 0x00F5 /* BM_CLICK */, 0, 0,
                                              2, 2000, NULL);
             printf("clicked=%d r=%ld\n", id, (long)r);
+        }
+    } else if (strcmp(cmd, "btninfo") == 0) {
+        if (argc > 2) {
+            int id = atoi(argv[2]);
+            HWND sw = SetWnd();
+            if (!sw) { printf("no_settings\n"); return 4; }
+            g_idFound = NULL;
+            EnumChildWindows(sw, IdChildCb, (LPARAM)id);
+            if (!g_idFound) { printf("id_not_found\n"); return 9; }
+            RECT br; GetWindowRect(g_idFound, &br);
+            POINT tl = { br.left, br.top }, brpt = { br.right, br.bottom };
+            ScreenToClient(sw, &tl);
+            ScreenToClient(sw, &brpt);
+            RECT cr; GetClientRect(sw, &cr);
+            POINT mid = { (tl.x + brpt.x) / 2, (tl.y + brpt.y) / 2 };
+            HWND hit = ChildWindowFromPointEx(sw, mid, 0);
+            int hid = hit ? (int)GetWindowLongPtrW(hit, GWL_ID) : -1;
+            wchar_t cls[64] = { 0 };
+            if (hit) GetClassNameW(hit, cls, 63);
+            char ca[128] = { 0 };
+            WideCharToMultiByte(65001, 0, cls, -1, ca, 127, NULL, NULL);
+            int tab = (int)(GetWindowLongW(g_idFound, GWL_STYLE) & WS_TABSTOP) ? 1 : 0;
+            printf("btninfo id=%d rect=%d,%d,%dx%d client=%dx%d hitid=%d hitcls=%s vis=%d tab=%d\n",
+                   id, (int)tl.x, (int)tl.y, (int)(brpt.x - tl.x), (int)(brpt.y - tl.y),
+                   (int)cr.right, (int)cr.bottom, hid, ca,
+                   (int)IsWindowVisible(g_idFound), tab);
+            return 0;
+        }
+    } else if (strcmp(cmd, "setcheck") == 0) {
+        if (argc > 3) {
+            int id = atoi(argv[2]);
+            HWND sw = SetWnd();
+            if (!sw) { printf("no_settings\n"); return 4; }
+            g_idFound = NULL;
+            EnumChildWindows(sw, IdChildCb, (LPARAM)id);
+            if (!g_idFound) { printf("id_not_found\n"); return 9; }
+            int v = atoi(argv[3]) ? BST_CHECKED : BST_UNCHECKED;
+            LONG_PTR r = SendMessageTimeoutW(g_idFound, 0x00F1 /* BM_SETCHECK */, (WPARAM)v, 0,
+                                             2, 2000, NULL);
+            printf("setcheck id=%d state=%d r=%ld\n", id, v, (long)r);
+        }
+    } else if (strcmp(cmd, "getcheck") == 0) {
+        if (argc > 2) {
+            int id = atoi(argv[2]);
+            HWND sw = SetWnd();
+            if (!sw) { printf("no_settings\n"); return 4; }
+            g_idFound = NULL;
+            EnumChildWindows(sw, IdChildCb, (LPARAM)id);
+            if (!g_idFound) { printf("id_not_found\n"); return 9; }
+            LONG_PTR r = SendMessageTimeoutW(g_idFound, 0x00F0 /* BM_GETCHECK */, 0, 0,
+                                             2, 2000, NULL);
+            printf("check id=%d state=%ld\n", id, (long)r);
+        }
+    } else if (strcmp(cmd, "editctx") == 0) {
+        HWND ed = MainEdit();
+        if (!ed) { printf("no_edit\n"); return 5; }
+        RECT r; GetWindowRect(ed, &r);
+        LPARAM pt = (LPARAM)(((r.left + r.right) / 2) | (((r.top + r.bottom) / 2) << 16));
+        DWORD_PTR rr = 0;
+        LONG_PTR ok = SendMessageTimeoutW(ed, WM_CONTEXTMENU, (WPARAM)ed, pt,
+                                          2, 2000, &rr);
+        printf("editctx ok=%ld r=%ld gle=%lu\n", (long)ok, (long)rr,
+               (unsigned long)GetLastError());
+    } else if (strcmp(cmd, "ctxid") == 0) {
+        if (argc > 2) {
+            int id = atoi(argv[2]);
+            DWORD_PTR rr = 0;
+            LONG_PTR ok = SendMessageTimeoutW(main_, WM_COMMAND, (WPARAM)id, 0,
+                                              2, 2000, &rr);
+            printf("ctxid id=%d ok=%ld r=%ld\n", id, (long)ok, (long)rr);
         }
     } else if (strcmp(cmd, "gettextid") == 0) {
         if (argc > 2) {

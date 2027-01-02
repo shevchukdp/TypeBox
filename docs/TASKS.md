@@ -438,3 +438,15 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] tag v0.56.0 on 984cbaf + RU release body (id 507563821) + release-gate on downloaded bytes (53293929819: gate-v0560 43/43, test-v0560 18/18, digest MATCH 29bbccbb...)
 - [x] archive (`/home/shdp/content/TypeBox-releases/v0.56.0/`: zip 2446064 B, 43 entries, 26 DLLs, GATES-VERIFIED.txt)
 - [ ] code signing approval + repository secrets (user-side), then verify signed exe on downloaded bytes
+
+## Phase 15 - v0.57.0 fixpack (console right-click menu + Settings buttons + autostart UI)
+- [x] product: EditProc `WM_CONTEXTMENU` intercept -> ShowConsoleMenu (TypeBox menu instead of stock Windows Edit menu; keyboard `(-1,-1)` via GetCursorPos; headless suppresses the popup but keeps menu build + item dispatch for tests); `IDCT_ALIAS_FROM_LINE` (=9117) opens the Aliases page pre-filled
+- [x] product: Settings OK/Apply/Cancel clickability root fix — buttons SetWindowPos'd to the bottom-right of the dialog client (below page containers, z-order), `DialogButtonWidth` sized to the localized caption (min 75 logical px)
+- [x] product: Settings -> Appearance autostart checkbox (`IDT_AUTOSTART`=130, `Settings::autoStart` draft, registry-backed via shared `AutoStartEnabled()`/`AutoStartApply()` with the `autostart` word; OK/Apply apply, Cancel doesn't; headless = dry-run log only)
+- [x] i18n: STR_AP_AUTOSTART (col 97, EN/RU/UK), kExItems [98]; fixed UK-row escape `\040` + "за частотою" typo; tables verified (STR_LAST=254, en/ru/uk=98 cols, other 17=14)
+- [x] harness: tbtest `btninfo` / `setcheck` / `getcheck` / `editctx` / `ctxid` probes
+- [x] wave: suite test-v0570 (p0 boot, p1 editctx+ctxid alias flow, p2 btninfo hit-test+flows, p3 autostart registry round-trip+headless dry-run, p4 guards), gate gate-v0570 (W6-W9), shot-fixpack, ci-wave v0570 config, VERSION 0.57.0, RU/UA docs (CHANGELOG Highlights-first, README v0.57 row, CONFIG autostart/ctxmenu bullets)
+- [x] local MinGW cross-compile clean (166 warnings = HEAD baseline, 0 errors)
+- [ ] Windows CI green (suite x2, regress, shot) on push
+- [ ] tag v0.57.0 + RU release body + release-gate on downloaded bytes + archive + GATES-VERIFIED.txt
+- [ ] (blocked, user-side) SignPath secrets -> signed exe verification (Phase 14 carry-over)

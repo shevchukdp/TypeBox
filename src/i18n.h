@@ -127,6 +127,8 @@ enum StrId {
     STR_PATH_SUGGEST,
     // v1.0: /update weekly-consent (side table columns 94-96, EN/RU/UK compiled)
     STR_UPD_WEEKLY_ON, STR_UPD_WEEKLY_OFF, STR_UPD_WEEKLY_STATUS,
+    // v0.57: Settings Appearance autostart checkbox (side table column 97)
+    STR_AP_AUTOSTART,
     STR_LAST
 };
 
@@ -197,7 +199,8 @@ static const char* const kKeyNames[STR_LAST] = {
     nullptr,                       // placeholder: keeps the side-table tail aligned
     "tray_quicksearch", "ctx_jumpto",
     "path_suggest",
-    "upd_weekly_on", "upd_weekly_off", "upd_weekly_status"
+    "upd_weekly_on", "upd_weekly_off", "upd_weekly_status",
+    "ap_autostart"
 };
 
 struct LangInfo { const wchar_t* code; const wchar_t* native; WORD langid; bool rtl; };
@@ -1152,7 +1155,7 @@ static const wchar_t* const kThItems[LANG_COUNT][9] = {
 // v0.23 pos + stayawake answers.
 // Columns == STR_EX_SCRIPTS .. STR_AL_BROWSE (update tail compiled EN+RU;
 // the other packs stop at column 8 and fall back to English, as before).
-static const wchar_t* const kExItems[LANG_COUNT][97] = {
+static const wchar_t* const kExItems[LANG_COUNT][98] = {
 /* en */ { L"Scripts\\ folder = commands", L"Confirm suspicious commands before running", L"script",
            L"Confirm dangerous commands (delete/format/shutdown)", L"Frecency ranking (most used goes first)",
            L"admin", L"su <command> - run it as administrator (UAC). Also: /su, sudo.",
@@ -1228,7 +1231,7 @@ static const wchar_t* const kExItems[LANG_COUNT][97] = {
                 L"Warn about hidden file types (double extension, bidi)",
                 L"Trusted folders (paths separated by ';'):",
                 // alias Browse button (column 90)
-                L"Browse", L"QuickSearch", C, L"Frequent path: \"%s\" (%d runs). Suggested alias: \"%s\". Create it in Settings > Aliases (or right-click the console > Create alias from line).", L"update: weekly auto-checks enabled (silent, once per week max)", L"update: weekly auto-checks disabled", L"update: weekly=%s | last check: %s | usage: /update weekly on|off|status"},
+                L"Browse", L"QuickSearch", C, L"Frequent path: \"%s\" (%d runs). Suggested alias: \"%s\". Create it in Settings > Aliases (or right-click the console > Create alias from line).", L"update: weekly auto-checks enabled (silent, once per week max)", L"update: weekly auto-checks disabled", L"update: weekly=%s | last check: %s | usage: /update weekly on|off|status", L"Autostart with Windows (HKCU Run)"},
 /* ru */ { L"Папка Scripts\\ — команды", L"Подтверждать подозрительные команды", L"скрипт",
            L"Подтверждать опасные команды (удаление/format/shutdown)", L"Ранжирование по частоте (чаще используемые — выше)",
            L"админ", L"su <команда> — запустить от администратора (UAC). Также /su и sudo.",
@@ -1304,11 +1307,14 @@ static const wchar_t* const kExItems[LANG_COUNT][97] = {
                 L"Предупреждать о скрытых типах файлов (двойное расширение, bidi)",
                 L"Доверенные папки (пути через ';'):",
                 // alias Browse button (column 90)
-                L"Обзор", L"Быстрый поиск", C, L"Часто запускаете «%s» (%d раз). Предложенный алиас: «%s». Создайте его в «Настройки → Псевдонимы» (или ПКМ в консоли → «Создать псевдоним из строки»).", L"update: автоматические еженедельные проверки включены (тихо, не чаще раза в неделю)", L"update: автоматические еженедельные проверки отключены", L"update: еженедельно=%s | последняя проверка: %s | использование: /update weekly on|off|status"},
+                L"Обзор", L"Быстрый поиск", C, L"Часто запускаете «%s» (%d раз). Предложенный алиас: «%s». Создайте его в «Настройки → Псевдонимы» (или ПКМ в консоли → «Создать псевдоним из строки»).", L"update: автоматические еженедельные проверки включены (тихо, не чаще раза в неделю)", L"update: автоматические еженедельные проверки отключены", L"update: еженедельно=%s | последняя проверка: %s | использование: /update weekly on|off|status", L"Автозапуск при старте Windows"},
 /* uk */ { L"Тека Scripts\\ — команди", L"Підтверджувати підозрілі команди", L"скрипт",
            L"Підтверджувати небезпечні команди (видалення/format/shutdown)", L"Ранжування за частотою (найуживаніші — вище)",
            L"адмін", L"su <команда> — запустити від адміністратора (UAC). Також /su та sudo.",
-           L"Використовувати UAC-підвищення для su-команд", C, C, L"Часто запускаєте «%s» (%d разів). Запропонований псевдонім: «%s». Створіть його в «Параметри → Псевдоніми» (або ПКМ у консолі → «Створити псевдонім із рядка»).", L"update: автоматичні щотижневі перевірки увімкнені (тихо, не частіше разу на тиждень)", L"update: автоматичні щотижневі перевірки вимкнені", L"update: щотижнево=%s | остання перевірка: %s | використання: /update weekly on|off|status"},
+           L"Використовувати UAC-підвищення для su-команд", C, C,
+           C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C, C,
+           L"Часто запускаєте «%s» (%d разів). Запропонований псевдонім: «%s». Створіть його в «Параметри → Псевдоніми» (або ПКМ у консолі → «Створити псевдонім із рядка»).", L"update: автоматичні щотижневі перевірки увімкнені (тихо, не частіше разу на тиждень)", L"update: автоматичні щотижневі перевірки вимкнені", L"update: щотижнево=%s | остання перевірка: %s | використання: /update weekly on|off|status", L"Автозапуск при старті Windows"},
+
 /* de */ { L"Ordner Scripts\\ = Befehle", L"Verdächtige Befehle vor dem Ausführen bestätigen", L"Skript",
            L"Gefährliche Befehle (Löschen/format/shutdown) bestätigen", L"Häufigkeits-Ranking (meistgenutzte zuerst)",
            L"Admin", L"su <Befehl> - als Administrator ausführen (UAC). Auch: /su, sudo.",
@@ -1508,7 +1514,7 @@ static const wchar_t* Lc(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_UPD_WEEKLY_STATUS) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_AP_AUTOSTART) {
         const wchar_t* x = kExItems[idx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail
@@ -1547,7 +1553,7 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_UPD_WEEKLY_STATUS) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_AP_AUTOSTART) {
         const wchar_t* x = kExItems[g_langIdx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail

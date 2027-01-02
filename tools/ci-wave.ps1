@@ -34,6 +34,7 @@ function Get-WaveConfig {
         'v0540' { return @{ Word = 'uxbatch'; Cmd = ''; Headline = 'UX batch wave - context-menu alias-from-line + Tab navigation + settings-dialog clamp + frequent-path alias suggestion (headless no-op) + distribution hygiene (no shipped INI)'; Out = 'docs/screenshots/shot-uxbatch.png'; Shot = 'uxbatch' } }
         'v0550' { return @{ Word = 'jumpto'; Cmd = ''; Headline = 'jumpto wave - file-dialog quick-jump + QuickSearch tray/toggle + --add= CLI + dead-alias audit header (all headless-safe)'; Out = 'docs/screenshots/shot-jumpto.png'; Shot = 'uxbatch' } }
         'v0560' { return @{ Word = 'headless-laws'; Cmd = ''; Headline = 'headless config-write laws (search/snippet add/del) + TypeAndRun-inspired menu grouping + localized path suggestion + gate-v0490 fix + Authenticode signing wiring'; Out = 'docs/screenshots/shot-headless-laws.png'; Shot = 'uxbatch' } }
+        'v0570' { return @{ Word = 'fixpack'; Cmd = ''; Headline = 'fixpack wave - console right-click menu (Edit WM_CONTEXTMENU), Settings buttons hit-test/clickable, registry-backed autostart checkbox (headless dry-run)'; Out = 'docs/screenshots/shot-fixpack.png'; Shot = 'fixpack' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }
@@ -161,6 +162,12 @@ if ($cfg.Shot -eq 'aliases-browse') {
     # evidence (the frequent-path alias suggestion never fires under
     # TYPEBOX_HEADLESS=1) + log evidence.
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-uxbatch.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
+} elseif ($cfg.Shot -eq 'fixpack') {
+    # v0.57 fixpack (no new word - Edit WM_CONTEXTMENU menu handler + Settings
+    # button hit-test/clickable row + registry-backed autostart checkbox):
+    # the composite is the Settings dialog capture + btninfo hit-test readback
+    # + headless ctxmenu/autostart dry-run log evidence.
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-fixpack.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 } else {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'tests\shot-v0490.ps1') -ExeDir $BuildDir -TbTest $tb -Out $outPath -CaptureDir $capDir
 }
