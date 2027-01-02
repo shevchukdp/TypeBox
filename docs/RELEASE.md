@@ -143,6 +143,32 @@ still pass). Signing removes the v0.35 Defender `Bearfoos.A!ml` false positive.
 - **SignPath OSS** (4 secrets): `SIGNPATH_API_TOKEN`, `SIGNPATH_ORG_ID`,
   `SIGNPATH_PROJECT`, `SIGNPATH_POLICY`.
 
+### SignPath OSS process (per Habr 850052 walkthrough)
+
+1. Send a short email with project description + repo link to
+   **oss-support@signpath.org** (draft: `/home/shdp/content/TypeBox-signing/application-draft.md`).
+2. Fill and return the Excel form they send back
+   (`/home/shdp/content/TypeBox-signing/OSSRequestForm-v4-TypeBox-filled.xlsx` is
+   pre-filled; only owner name/email were your responsibility — already set to
+   Dmytro Shevchuk / shevchukdp@outlook.com).
+3. Wait ~2 weeks for confirmation emails (org binding + registration).
+4. On app.signpath.io: create project, bind GitHub repo as Trusted Build System
+   (origin verification), configure **Artifact Configuration** for signing nested
+   PE files, set **Signing Policy**.
+5. Generate the CI API token on **Users and Groups → CI builds user** (NOT your
+   interactive user — otherwise: *"Trusted build system cannot be used in
+   conjunction with an interactive user"*). Add the 4 secrets via
+   `python3 tools/setup-signing.py signpath`.
+6. **Test certificate**: works immediately but is self-signed (not trusted by
+   Windows) — use it to verify the CI pipeline.
+7. **Release certificate**: initially `CSR PENDING`; write to support after test
+   works, they activate it (~1 week). Release signing requires **manual approval**:
+   the CI build pauses at `WaitingForApproval` — someone must click **Approve** in
+   the SignPath dashboard (Signing Requests page) before it completes.
+8. Push a tag; verify the tag build log shows `Authenticode provider: signpath`
+   and `signtool verify /pa /v` success; on the downloaded exe run
+   `powershell -File tools\verify-signing.ps1 -Exe <extracted>\TypeBox.exe`.
+
 Setup (values stay in environment variables only, never in argv/chat/logs; requires
 `pynacl` and `GH_PAT` or `~/.git-credentials`):
 
