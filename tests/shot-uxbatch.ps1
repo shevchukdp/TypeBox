@@ -24,6 +24,10 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
 
 $repoRoot = Split-Path $PSScriptRoot -Parent
+# v0.55: read the version from VERSION instead of pinning 0.54.0, so the
+# shared composite shot works for both the v0540 and v0550 waves.
+$tbVer = (Get-Content (Join-Path $repoRoot 'VERSION') -Raw).Trim()
+$verPattern = 'TypeBox ' + [regex]::Escape($tbVer) + ' started;'
 if (-not $ExeDir)  { $ExeDir = Join-Path $repoRoot 'build' }
 if (-not $TbTest)  { $TbTest = Join-Path $repoRoot 'tests\harness\tbtest.exe' }
 if (-not $Out)     { $Out = Join-Path $repoRoot 'docs\screenshots\shot-uxbatch.png' }
@@ -295,7 +299,7 @@ BalloonTips=0
     foreach ($ln in $rawBoot) {
         if ($ln -match 'FAULTED|plugin load failed') { throw 'plugin faulted at boot: ' + $ln }
     }
-    if (-not (Wait-LogLine $box 'TypeBox 0\.54\.0 started;' 8000)) {
+    if (-not (Wait-LogLine $box $verPattern 8000)) {
         throw 'the startup log line did not appear'
     }
 
@@ -353,7 +357,7 @@ qa-alias-x=notepad.exe
     foreach ($ln in (Read-BoxLog $box2)) {
         if ($ln -match 'FAULTED|plugin load failed') { throw 'plugin faulted at headless boot: ' + $ln }
     }
-    if (-not (Wait-LogLine $box2 'TypeBox 0\.54\.0 started;' 8000)) {
+    if (-not (Wait-LogLine $box2 $verPattern 8000)) {
         throw 'headless startup log line did not appear'
     }
     for ($i = 1; $i -le 5; $i++) {
