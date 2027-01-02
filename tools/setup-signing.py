@@ -19,6 +19,17 @@ Usage:
   AZURE_TENANT_ID=... AZURE_CLIENT_ID=... ... python3 tools/setup-signing.py azure
   SIGNPATH_API_TOKEN=... ... python3 tools/setup-signing.py signpath
 
+SignPath OSS (per Habr 850052 walkthrough):
+  - SIGNPATH_API_TOKEN must belong to the CI builds user on app.signpath.io
+    (Users and Groups → CI builds user), NOT your interactive user — otherwise:
+    "Trusted build system cannot be used in conjunction with an interactive user."
+  - Release signing requires manual approval: the CI build pauses at
+    WaitingForApproval; someone must click Approve in the SignPath dashboard.
+    Test signing is automatic.
+  - Test certificate works immediately (self-signed, not trusted by Windows).
+  - Release certificate starts CSR PENDING; write to support after test works to
+    activate it (~1 week).
+
 GitHub token: GH_PAT env var, or ~/.git-credentials line for github.com.
 Requires: pynacl (pip install pynacl).
 """
