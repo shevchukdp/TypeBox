@@ -131,3 +131,27 @@ The gate runs on the downloaded release bytes in a fresh directory and covers:
   the repository, docs, scripts, commit messages, remote URL or `.git/config`.
 - Revoke any token that was ever stored on a machine being wiped or in session logs.
 - `.git/config` remote stays `https://github.com/shevchukdp/TypeBox.git`.
+
+## 6. Authenticode signing (v0.56+, v1.0 platform gate)
+
+`build.yml` signs `build/TypeBox.exe` before Package when one complete secret set
+exists; the portable zip stays canonical. No secrets = unsigned build (all gates
+still pass). Signing removes the v0.35 Defender `Bearfoos.A!ml` false positive.
+
+- **Azure Trusted Signing** (6 secrets): `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`,
+  `AZURE_CLIENT_SECRET`, `TS_ENDPOINT`, `TS_ACCOUNT`, `TS_PROFILE`.
+- **SignPath OSS** (4 secrets): `SIGNPATH_API_TOKEN`, `SIGNPATH_ORG_ID`,
+  `SIGNPATH_PROJECT`, `SIGNPATH_POLICY`.
+
+Setup (values stay in environment variables only, never in argv/chat/logs; requires
+`pynacl` and `GH_PAT` or `~/.git-credentials`):
+
+```bash
+python3 tools/setup-signing.py --check      # names only, no values
+AZURE_TENANT_ID=... AZURE_CLIENT_ID=... ... python3 tools/setup-signing.py azure
+# or: SIGNPATH_API_TOKEN=... ... python3 tools/setup-signing.py signpath
+```
+
+Then push a tag and verify the tag build log shows `Authenticode provider: <azure|signpath>` and
+`signtool verify /pa /v` success; on the downloaded exe run
+`powershell -File tools\verify-signing.ps1 -Exe <extracted>\TypeBox.exe`.
