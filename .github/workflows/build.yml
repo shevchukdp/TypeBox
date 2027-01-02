@@ -173,10 +173,11 @@ jobs:
             Where-Object { -not [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
           $sp = @('SIGNPATH_API_TOKEN','SIGNPATH_ORG_ID','SIGNPATH_PROJECT','SIGNPATH_POLICY') |
             Where-Object { -not [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
-          if ($azure.Count -eq 6)       { "SIGN_METHOD=azure" >> $env:GITHUB_ENV }
-          elseif ($sp.Count -eq 4)      { "SIGN_METHOD=signpath" >> $env:GITHUB_ENV }
-          else                          { "SIGN_METHOD=none" >> $env:GITHUB_ENV }
-          Write-Host "Authenticode provider: $env:SIGN_METHOD (unsigned build when none)"
+          if ($azure.Count -eq 6)       { $method = 'azure' }
+          elseif ($sp.Count -eq 4)      { $method = 'signpath' }
+          else                          { $method = 'none' }
+          "SIGN_METHOD=$method" >> $env:GITHUB_ENV
+          Write-Host "Authenticode provider: $method (unsigned build when none)"
 
       - name: Upload unsigned exe for SignPath
         if: env.SIGN_METHOD == 'signpath'
