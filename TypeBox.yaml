@@ -1,0 +1,44 @@
+PackageIdentifier: shevchukdp.TypeBox
+PackageName: TypeBox
+Moniker: typebox
+ShortDescription: Universal hotkey console, command shell and launcher for Windows.
+Publisher: Dmytro Shevchuk
+Author: Dmytro Shevchuk
+PackageUrl: https://github.com/shevchukdp/TypeBox
+License: GNU General Public License v3.0
+LicenseUrl: https://www.gnu.org/licenses/gpl-3.0.txt
+Copyright: Copyright (c) 2026-2027 Dmytro Shevchuk
+ShortDescription: |
+  TypeBox is a universal hotkey console, command shell and launcher for Windows.
+  Press a global shortcut, type, hit Enter - TypeBox runs apps, aliases, URLs,
+  files and plugins. Portable INI config, offline-first.
+Tags:
+  - console
+  - launcher
+  - hotkey
+  - aliases
+  - wox
+  - powertoys-run
+ReleaseNotesUrl: https://github.com/shevchukdp/TypeBox/releases
+Documentations:
+  - DocumentLabel: README
+    DocumentUrl: https://github.com/shevchukdp/TypeBox#readme
+  - DocumentLabel: CHANGELOG
+    DocumentUrl: https://github.com/shevchukdp/TypeBox/blob/main/CHANGELOG.md
+  - DocumentLabel: Docs
+    DocumentUrl: https://github.com/shevchukdp/TypeBox/tree/main/docs
+PackageFamilyName: TypeBox
+Installers:
+  - Arch: x64
+    InstallerType: portable
+    InstallerUrl: https://github.com/shevchukdp/TypeBox/releases/download/v0.56.0/TypeBox-0.56.0-windows-x64.zip
+    InstallerSha256: 29bbccbb605ccf10068013c5e1692a6b3af36ed1bf11c47d726772e71898879f
+    InstallerSwitches:
+      Silent: "/silent"
+      SilentWithProgress: "/silent"
+    Scope: machine
+    InstallerModes:
+      - installMode: silent
+      - installMode: silentWithProgress
+ManifestType: singleton
+ManifestVersion: 1.0.0

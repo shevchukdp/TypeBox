@@ -100,15 +100,17 @@
 
 ## Why TypeBox
 
-| | **TypeBox** | TypeAndRun | PowerToys Run | Flow Launcher |
-|---|---|---|---|---|
-| Hotkey → type → run | ✅ | ✅ | ✅ | ✅ |
-| Aliases with `%s`/`%1..%n` + env vars | ✅ | ✅ | ❌ | ❌ |
-| Config format | **INI** | INI | JSON (`%LOCALAPPDATA%`) | JSON |
-| Portable (folder moves with config) | ✅ | ✅ | ❌ | ❌ |
-| Settings import / export | ✅ | manual | partial (JSON, since 0.64) | ❌ |
-| Plugins | ✅ (native DLL ABI compatible with TypeAndRun) | ✅ | ✅ | ✅ |
-| Console / bash mode | console ✅ · bash mode planned | partly | ❌ | ❌ |
+| | **TypeBox** | TypeAndRun | PowerToys Run | Flow Launcher | CmdPal | Raycast |
+|---|---|---|---|---|---|---|
+| Hotkey → type → run | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Aliases with `%s`/`%1..%n` + env vars | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️ (snippets only) |
+| Config format | **INI** | INI | JSON (`%LOCALAPPDATA%`) | JSON | JSON | proprietary |
+| Portable (folder moves with config) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Settings import / export | ✅ | manual | partial (JSON, since 0.64) | ❌ | ❌ | ❌ |
+| Plugins | ✅ (native DLL ABI compatible with TypeAndRun) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Console / bash mode | console ✅ · bash mode planned | partly | ❌ | ❌ | ✅ (bash) | ❌ |
+| Drop-down / Guake-style | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Offline-first by default | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 
 TypeBox keeps the soul of TypeAndRun (aliases, `%s`, `%TYPEBOXDIR%`, history, undo, sounds, INI) and takes the quick-launch UX from PowerToys Run / Flow Launcher / Raycast.
 

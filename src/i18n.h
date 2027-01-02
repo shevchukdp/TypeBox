@@ -125,6 +125,8 @@ enum StrId {
     STR_TRAY_QUICKSEARCH, STR_CTX_JUMPTO,
     // v0.56: frequent-path alias suggestion (side table column 93, EN/RU/UK compiled)
     STR_PATH_SUGGEST,
+    // v1.0: /update weekly-consent (side table columns 94-96, EN/RU/UK compiled)
+    STR_UPD_WEEKLY_ON, STR_UPD_WEEKLY_OFF, STR_UPD_WEEKLY_STATUS,
     STR_LAST
 };
 
@@ -194,7 +196,8 @@ static const char* const kKeyNames[STR_LAST] = {
     "al_browse",
     nullptr,                       // placeholder: keeps the side-table tail aligned
     "tray_quicksearch", "ctx_jumpto",
-    "path_suggest"
+    "path_suggest",
+    "upd_weekly_on", "upd_weekly_off", "upd_weekly_status"
 };
 
 struct LangInfo { const wchar_t* code; const wchar_t* native; WORD langid; bool rtl; };
@@ -1149,7 +1152,7 @@ static const wchar_t* const kThItems[LANG_COUNT][9] = {
 // v0.23 pos + stayawake answers.
 // Columns == STR_EX_SCRIPTS .. STR_AL_BROWSE (update tail compiled EN+RU;
 // the other packs stop at column 8 and fall back to English, as before).
-static const wchar_t* const kExItems[LANG_COUNT][94] = {
+static const wchar_t* const kExItems[LANG_COUNT][97] = {
 /* en */ { L"Scripts\\ folder = commands", L"Confirm suspicious commands before running", L"script",
            L"Confirm dangerous commands (delete/format/shutdown)", L"Frecency ranking (most used goes first)",
            L"admin", L"su <command> - run it as administrator (UAC). Also: /su, sudo.",
@@ -1225,7 +1228,7 @@ static const wchar_t* const kExItems[LANG_COUNT][94] = {
                 L"Warn about hidden file types (double extension, bidi)",
                 L"Trusted folders (paths separated by ';'):",
                 // alias Browse button (column 90)
-                L"Browse", L"QuickSearch", C, L"Frequent path: \"%s\" (%d runs). Suggested alias: \"%s\". Create it in Settings > Aliases (or right-click the console > Create alias from line)."},
+                L"Browse", L"QuickSearch", C, L"Frequent path: \"%s\" (%d runs). Suggested alias: \"%s\". Create it in Settings > Aliases (or right-click the console > Create alias from line).", L"update: weekly auto-checks enabled (silent, once per week max)", L"update: weekly auto-checks disabled", L"update: weekly=%s | last check: %s | usage: /update weekly on|off|status"},
 /* ru */ { L"Папка Scripts\\ — команды", L"Подтверждать подозрительные команды", L"скрипт",
            L"Подтверждать опасные команды (удаление/format/shutdown)", L"Ранжирование по частоте (чаще используемые — выше)",
            L"админ", L"su <команда> — запустить от администратора (UAC). Также /su и sudo.",
@@ -1301,70 +1304,70 @@ static const wchar_t* const kExItems[LANG_COUNT][94] = {
                 L"Предупреждать о скрытых типах файлов (двойное расширение, bidi)",
                 L"Доверенные папки (пути через ';'):",
                 // alias Browse button (column 90)
-                L"Обзор", L"Быстрый поиск", C, L"Часто запускаете «%s» (%d раз). Предложенный алиас: «%s». Создайте его в «Настройки → Псевдонимы» (или ПКМ в консоли → «Создать псевдоним из строки»)."},
+                L"Обзор", L"Быстрый поиск", C, L"Часто запускаете «%s» (%d раз). Предложенный алиас: «%s». Создайте его в «Настройки → Псевдонимы» (или ПКМ в консоли → «Создать псевдоним из строки»).", L"update: автоматические еженедельные проверки включены (тихо, не чаще раза в неделю)", L"update: автоматические еженедельные проверки отключены", L"update: еженедельно=%s | последняя проверка: %s | использование: /update weekly on|off|status"},
 /* uk */ { L"Тека Scripts\\ — команди", L"Підтверджувати підозрілі команди", L"скрипт",
            L"Підтверджувати небезпечні команди (видалення/format/shutdown)", L"Ранжування за частотою (найуживаніші — вище)",
            L"адмін", L"su <команда> — запустити від адміністратора (UAC). Також /su та sudo.",
-           L"Використовувати UAC-підвищення для su-команд", C, C, L"Часто запускаєте «%s» (%d разів). Запропонований псевдонім: «%s». Створіть його в «Параметри → Псевдоніми» (або ПКМ у консолі → «Створити псевдонім із рядка»)."},
+           L"Використовувати UAC-підвищення для su-команд", C, C, L"Часто запускаєте «%s» (%d разів). Запропонований псевдонім: «%s». Створіть його в «Параметри → Псевдоніми» (або ПКМ у консолі → «Створити псевдонім із рядка»).", L"update: автоматичні щотижневі перевірки увімкнені (тихо, не частіше разу на тиждень)", L"update: автоматичні щотижневі перевірки вимкнені", L"update: щотижнево=%s | остання перевірка: %s | використання: /update weekly on|off|status"},
 /* de */ { L"Ordner Scripts\\ = Befehle", L"Verdächtige Befehle vor dem Ausführen bestätigen", L"Skript",
            L"Gefährliche Befehle (Löschen/format/shutdown) bestätigen", L"Häufigkeits-Ranking (meistgenutzte zuerst)",
            L"Admin", L"su <Befehl> - als Administrator ausführen (UAC). Auch: /su, sudo.",
-           L"UAC-Elevation für su-Befehle verwenden", C, C, C},
+           L"UAC-Elevation für su-Befehle verwenden", C, C, C, C, C, C},
 /* fr */ { L"Dossier Scripts\\ = commandes", L"Confirmer les commandes suspectes avant l'exécution", L"script",
            L"Confirmer les commandes dangereuses (suppression/format/shutdown)", L"Classement par fréquence (les plus utilisés d'abord)",
            L"admin", L"su <commande> - exécuter en administrateur (UAC). Aussi : /su, sudo.",
-           L"Utiliser l'élévation UAC pour les commandes su", C, C, C},
+           L"Utiliser l'élévation UAC pour les commandes su", C, C, C, C, C, C},
 /* es */ { L"Carpeta Scripts\\ = comandos", L"Confirmar comandos sospechosos antes de ejecutar", L"script",
            L"Confirmar comandos peligrosos (borrado/format/shutdown)", L"Clasificación por uso (los más usados primero)",
            L"admin", L"su <comando> - ejecutar como administrador (UAC). También: /su, sudo.",
-           L"Usar elevación UAC para comandos su", C, C, C},
+           L"Usar elevación UAC para comandos su", C, C, C, C, C, C},
 /* pt */ { L"Pasta Scripts\\ = comandos", L"Confirmar comandos suspeitos antes de executar", L"script",
            L"Confirmar comandos perigosos (exclusão/format/shutdown)", L"Classificação por uso (os mais usados primeiro)",
            L"admin", L"su <comando> - executar como administrador (UAC). Também: /su, sudo.",
-           L"Usar elevação UAC para comandos su", C, C, C},
+           L"Usar elevação UAC para comandos su", C, C, C, C, C, C},
 /* it */ { L"Cartella Scripts\\ = comandi", L"Conferma i comandi sospetti prima dell'esecuzione", L"script",
            L"Conferma i comandi pericolosi (eliminazione/format/shutdown)", L"Classifica per utilizzo (i più usati prima)",
            L"admin", L"su <comando> - esegui come amministratore (UAC). Anche: /su, sudo.",
-           L"Usa elevazione UAC per i comandi su", C, C, C},
+           L"Usa elevazione UAC per i comandi su", C, C, C, C, C, C},
 /* zh */ { L"Scripts\\ 文件夹 = 命令", L"运行前确认可疑命令", L"脚本",
            L"确认危险命令（删除/format/shutdown）", L"按使用频率排序（最常用优先）",
            L"管理员", L"su <命令> - 以管理员身份运行（UAC）。也可用 /su、sudo。",
-           L"su 命令使用 UAC 提权", C, C, C},
+           L"su 命令使用 UAC 提权", C, C, C, C, C, C},
 /* ja */ { L"Scripts\\ フォルダ = コマンド", L"不審なコマンドは実行前に確認", L"スクリプト",
            L"危険なコマンド（削除/format/shutdown）を確認", L"使用頻度で並べ替え（よく使うものが上に）",
            L"管理者", L"su <コマンド> - 管理者として実行 (UAC)。/su、sudo も可。",
-           L"su コマンドに UAC 昇格を使用", C, C, C},
+           L"su コマンドに UAC 昇格を使用", C, C, C, C, C, C},
 /* ko */ { L"Scripts\\ 폴더 = 명령", L"의심스러운 명령은 실행 전 확인", L"스크립트",
            L"위험한 명령(삭제/format/shutdown) 확인", L"사용 빈도 순 정렬(자주 쓰는 것 우선)",
            L"관리자", L"su <명령> - 관리자로 실행(UAC). /su, sudo도 가능.",
-           L"su 명령에 UAC 권한 상승 사용", C, C, C},
+           L"su 명령에 UAC 권한 상승 사용", C, C, C, C, C, C},
 /* ar */ { L"مجلد Scripts\\ = أوامر", L"تأكيد الأوامر المشبوهة قبل التشغيل", L"نص برمجي",
            L"تأكيد الأوامر الخطرة (الحذف/format/shutdown)", L"ترتيب حسب الاستخدام (الأكثر استخدامًا أولاً)",
            L"مدير", L"su <أمر> - تشغيل كمسؤول (UAC). أيضًا: /su، sudo.",
-           L"استخدام رفع صلاحيات UAC لأوامر su", C, C, C},
+           L"استخدام رفع صلاحيات UAC لأوامر su", C, C, C, C, C, C},
 /* tr */ { L"Scripts\\ klasörü = komutlar", L"Şüpheli komutları çalıştırmadan önce onayla", L"betik",
            L"Tehlikeli komutları (silme/format/shutdown) onayla", L"Sıklığa göre sırala (en çok kullanılan önce)",
            L"yönetici", L"su <komut> - yönetici olarak çalıştır (UAC). Ayrıca: /su, sudo.",
-           L"su komutları için UAC ile yetki yükselt", C, C, C},
+           L"su komutları için UAC ile yetki yükselt", C, C, C, C, C, C},
 /* pl */ { L"Folder Scripts\\ = polecenia", L"Potwierdzaj podejrzane polecenia przed uruchomieniem", L"skrypt",
            L"Potwierdzaj niebezpieczne polecenia (usuwanie/format/shutdown)", L"Sortowanie po częstości (najczęściej używane na górze)",
            L"admin", L"su <polecenie> - uruchom jako administrator (UAC). Także: /su, sudo.",
-           L"Używaj podwyższania UAC dla poleceń su", C, C, C},
+           L"Używaj podwyższania UAC dla poleceń su", C, C, C, C, C, C},
 /* vi */ { L"Thư mục Scripts\\ = lệnh", L"Xác nhận lệnh đáng ngờ trước khi chạy", L"tập lệnh",
            L"Xác nhận lệnh nguy hiểm (xóa/format/shutdown)", L"Xếp hạng theo tần suất (dùng nhiều lên đầu)",
            L"quản trị", L"su <lệnh> - chạy với quyền quản trị (UAC). Ngoài ra: /su, sudo.",
-           L"Dùng nâng quyền UAC cho lệnh su", C, C, C},
+           L"Dùng nâng quyền UAC cho lệnh su", C, C, C, C, C, C},
 /* hi */ { L"Scripts\\ फ़ोल्डर = कमांड", L"चलाने से पहले संदिग्ध कमांड की पुष्टि करें", L"स्क्रिप्ट",
            L"खतरनाक कमांड (हटाना/format/shutdown) की पुष्टि करें", L"उपयोग आवृत्ति रैंकिंग (सबसे अधिक उपयोग ऊपर)",
            L"एडमिन", L"su <कमांड> - प्रशासक के रूप में चलाएँ (UAC). साथ ही /su, sudo.",
-           L"su कमांड के लिए UAC एलिवेशन प्रयोग करें", C, C, C},
+           L"su कमांड के लिए UAC एलिवेशन प्रयोग करें", C, C, C, C, C, C},
 /* id */ { L"Folder Scripts\\ = perintah", L"Konfirmasi perintah mencurigakan sebelum dijalankan", L"skrip",
            L"Konfirmasi perintah berbahaya (hapus/format/shutdown)", L"Peringkat frekuensi (paling sering dipakai teratas)",
            L"admin", L"su <perintah> - jalankan sebagai administrator (UAC). Juga: /su, sudo.",
-           L"Gunakan eskalasi UAC untuk perintah su", C, C, C},
-/* sw */ { C, C, C, C, C, C, C, C, C, C, C},
-/* af */ { C, C, C, C, C, C, C, C, C, C, C},
-/* am */ { C, C, C, C, C, C, C, C, C, C, C},
+           L"Gunakan eskalasi UAC untuk perintah su", C, C, C, C, C, C},
+/* sw */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C},
+/* af */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C},
+/* am */ { C, C, C, C, C, C, C, C, C, C, C, C, C, C},
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -1505,7 +1508,7 @@ static const wchar_t* Lc(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_PATH_SUGGEST) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_UPD_WEEKLY_STATUS) {
         const wchar_t* x = kExItems[idx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail
@@ -1544,7 +1547,7 @@ static const wchar_t* L(int id) {
         if (x && *x) return x;
         return L"?";
     }
-    if (id >= STR_EX_SCRIPTS && id <= STR_PATH_SUGGEST) {
+    if (id >= STR_EX_SCRIPTS && id <= STR_UPD_WEEKLY_STATUS) {
         const wchar_t* x = kExItems[g_langIdx][id - STR_EX_SCRIPTS];
         if (x && *x) return x;
         x = kExItems[LANG_EN][id - STR_EX_SCRIPTS];   // packs carry no v0.16+ tail

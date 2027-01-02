@@ -33,6 +33,24 @@ are a major.
 6. **Docs-only commits do not bump.** Documentation, screenshots and tests
    ride along with the next real bump.
 
+## ABI-freeze declaration (v1.0.0)
+
+At `1.0.0` the plugin SDK ABI is declared frozen (ABI v1, guaranteed until 2.0):
+
+- The eight `cdecl` exports documented in `include/typebox_plugin.h` (`Load`,
+  `Unload`, `GetInfo`, `GetCount`, `GetString`, `GetCountET`, `GetStringET`,
+  `RunString`) keep their signatures and semantics forever within ABI v1.
+- `TInfo`, `TExec`, `TB_EXPORT`, `TbNoRun()`, `TbAnswer()`, `TbInfo()`,
+  `TbPluginDirAt()` keep their meaning.
+- `TB_BUILDING_DLL` decoration rule is unchanged.
+- `TbPluginDirAt` / `GetPluginDir` remain the only sanctioned way for a plugin
+  to locate its data directory (`Data\<dllname>\`).
+- Third-party plugins compiled against ABI v1 load unchanged on every v1.x
+  release. Breaking the ABI requires a major bump (2.0.0).
+
+This declaration is effective starting with the `1.0.0` tag. Until then the
+ABI may still evolve between `0.x` releases.
+
 ## Naming
 
 Release tags are `v{MAJOR}.{MINOR}.{PATCH}` and are created via the GitHub

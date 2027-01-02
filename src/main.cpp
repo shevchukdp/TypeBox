@@ -113,6 +113,7 @@ struct Settings {
     std::wstring updApi;             // release API ("" = official GitHub releases)
     bool updAutoRun = true;          // launch install helper right after verification
     bool updCheckOnStart = false;    // opt-in silent startup check + tray balloon
+    bool updWeeklyConsent = false;   // v1.0: user has given one-time consent to weekly auto-checks
     std::wstring updLatest;          // cache: last known latest tag
     std::wstring updLastCheck;       // cache: unix time of the last successful check
     // [Font]
@@ -977,6 +978,7 @@ static void LoadSettings() {
     if (g_set.updApi.empty()) g_set.updApi = kUpdateApiDefault;
     g_set.updAutoRun      = ReadIniBool(L"Update", L"AutoRun", true);
     g_set.updCheckOnStart = ReadIniBool(L"Update", L"CheckOnStart", false);
+    g_set.updWeeklyConsent = ReadIniBool(L"Update", L"WeeklyConsent", false);
     g_set.updLatest       = ReadIniStr(L"Update", L"Latest", L"");
     g_set.updLastCheck    = ReadIniStr(L"Update", L"LastCheck", L"");
 
@@ -2895,6 +2897,14 @@ static void DoUpdate(HWND mainWnd) {
 
 static DWORD WINAPI UpdateCheckThread(LPVOID p) {
     HWND wnd = (HWND)p;
+    // v1.0 weekly-consent law: silent startup checks only run if the user has
+    // given one-time consent (/update weekly on), and at most once per week.
+    if (!g_set.updWeeklyConsent) return 0;
+    if (!g_set.updLastCheck.empty()) {
+        time_t last = (time_t)_wtoi64(g_set.updLastCheck.c_str());
+        time_t now = time(nullptr);
+        if (now - last < 7 * 86400) return 0;   // already checked this week
+    }
     UpdateInfo ui;
     std::wstring err;
     if (UpdateQuery(err, ui) && VerCmp(ui.tag, WVersion()) > 0)
@@ -2925,6 +2935,7 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             L"TypeBox additions: /export <file>  /import <file>  /undo  /log  /sys  /openconfig  /path\n"
             L"/day prints today's executions  /tabs url1 url2 ... opens them all in the browser\n"
             L"/update checks GitHub Releases for a newer version (user-initiated only)\n"
+            L"/update weekly on|off|status — one-time consent for silent weekly auto-checks\n"
             L"Utilities (v0.23): pos right | pos <[Positions] name> | stayawake [min] | stayawake off\n"
             L"Write-less (v0.33): snippet add <name> <text with %s> | snippet list | snippet del <name>\n"
             L"search add <name> <url-with-%s> | search list | search del <name> | search test <name> <query>\n"
@@ -3323,6 +3334,32 @@ static void RunInternal(const std::wstring& line, HWND mainWnd) {
             TbMessageBox(mainWnd, L"Log is empty or not configured ([Log] File).",
                         L"TypeBox — log", MB_OK | MB_ICONINFORMATION);
     } else if (c == L"/update") {
+        // v1.0: /update weekly on|off|status - one-time consent for silent
+        // weekly auto-checks (offline-first: nothing runs without consent).
+        std::wstring r = Trim(RestWords(line));
+        if (!r.empty()) {
+            std::wstring sub = Lower(FirstWord(r));
+            if (sub == L"weekly") {
+                std::wstring arg = Lower(Trim(RestWords(r)));
+                if (arg == L"on") {
+                    g_set.updWeeklyConsent = true;
+                    WritePrivateProfileStringW(L"Update", L"WeeklyConsent", L"1", g_iniPath.c_str());
+                    LogInfo(L"/update weekly: consent on");
+                    ShowAnswer(mainWnd, L(STR_UPD_WEEKLY_ON));
+                } else if (arg == L"off") {
+                    g_set.updWeeklyConsent = false;
+                    WritePrivateProfileStringW(L"Update", L"WeeklyConsent", L"0", g_iniPath.c_str());
+                    LogInfo(L"/update weekly: consent off");
+                    ShowAnswer(mainWnd, L(STR_UPD_WEEKLY_OFF));
+                } else {
+                    wchar_t buf[256];
+                    wsprintfW(buf, L(STR_UPD_WEEKLY_STATUS),
+                              g_set.updWeeklyConsent ? L"on" : L"off", LastCheckText().c_str());
+                    ShowAnswer(mainWnd, buf);
+                }
+                return;
+            }
+        }
         DoUpdate(mainWnd);            // v0.20: release check + install helper
     } else if (c == L"/day") {
         // v0.27 (RI3 #40): today's executions, grouped, from Usage.dat.
@@ -9438,6 +9475,7 @@ static void WriteDraftIni() {
         WS_(L"Update", L"ApiUrl",       api);
         WB(L"Update",  L"AutoRun",      s.updAutoRun);
         WB(L"Update",  L"CheckOnStart", s.updCheckOnStart);
+        WB(L"Update",  L"WeeklyConsent", s.updWeeklyConsent);
         WS_(L"Update", L"Latest",       s.updLatest);
         WS_(L"Update", L"LastCheck",    s.updLastCheck);
     }
