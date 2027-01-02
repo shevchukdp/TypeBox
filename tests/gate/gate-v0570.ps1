@@ -277,7 +277,7 @@ try {
     Start-Sleep -Milliseconds 1000
     foreach ($id in @(101, 102, 103)) {
         $bi = (Tb $ftb @('btninfo', "$id")).Lines -join ' '
-        Assert-Ok ($bi -match ('btninfo id=' + $id + ' .* hitid=' + $id + ' hitcls=BUTTON vis=1 tab=1')) ('W7_btn_' + $id + '_hit') $bi
+        Assert-Ok ($bi -match ('btninfo id=' + $id + ' .* hitid=' + $id + ' hitcls=[Bb]utton vis=1 tab=1')) ('W7_btn_' + $id + '_hit') $bi
     }
 
     Tb $ftb @('setmain', 'C:\Windows\System32\notepad.exe') | Out-Null

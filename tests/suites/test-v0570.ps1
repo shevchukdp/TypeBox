@@ -151,7 +151,7 @@ try {
     foreach ($id in @(101, 102, 103)) {
         $bi = Tb $tb2 @('btninfo', "$id")
         $line = ($bi.Lines -join ' ')
-        $pat = 'btninfo id=' + $id + ' rect=(-?\d+),(-?\d+),(\d+)x(\d+) client=(\d+)x(\d+) hitid=' + $id + ' hitcls=BUTTON vis=1 tab=1'
+        $pat = 'btninfo id=' + $id + ' rect=(-?\d+),(-?\d+),(\d+)x(\d+) client=(\d+)x(\d+) hitid=' + $id + ' hitcls=[Bb]utton vis=1 tab=1'
         $m = [regex]::Match($line, $pat)
         Assert-Ok ($m.Success) ('p2_btn_' + $id + '_hit_visible_tab') $line
         if ($m.Success) {

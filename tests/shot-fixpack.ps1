@@ -310,7 +310,7 @@ try {
     $btnLines = @()
     foreach ($id in @(101, 102, 103)) {
         $bi = (Tb $tb @('btninfo', "$id")).Lines -join ' '
-        if ($bi -notmatch ('btninfo id=' + $id + ' .* hitid=' + $id + ' hitcls=BUTTON vis=1 tab=1')) {
+        if ($bi -notmatch ('btninfo id=' + $id + ' .* hitid=' + $id + ' hitcls=[Bb]utton vis=1 tab=1')) {
             throw ('button hit-test failed for ' + $id + ': ' + $bi)
         }
         $btnLines += $bi

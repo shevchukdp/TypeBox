@@ -578,9 +578,10 @@ int main(int argc, char** argv) {
             g_idFound = NULL;
             EnumChildWindows(sw, IdChildCb, (LPARAM)id);
             if (!g_idFound) { printf("id_not_found\n"); return 9; }
-            LONG_PTR r = SendMessageTimeoutW(g_idFound, 0x00F0 /* BM_GETCHECK */, 0, 0,
-                                             2, 2000, NULL);
-            printf("check id=%d state=%ld\n", id, (long)r);
+            DWORD_PTR chk = 0;
+            SendMessageTimeoutW(g_idFound, 0x00F0 /* BM_GETCHECK */, 0, 0,
+                                2, 2000, &chk);
+            printf("check id=%d state=%lu\n", id, (unsigned long)chk);
         }
     } else if (strcmp(cmd, "editctx") == 0) {
         HWND ed = MainEdit();
