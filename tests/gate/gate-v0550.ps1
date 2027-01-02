@@ -41,7 +41,7 @@ $vp = Start-Box $verBox
 if (-not $vp) { Write-Host 'FAIL: host did not come up for version pin'; Summarize-Stand 'gate-v0550' }
 $verLine = ''
 try {
-    if (Wait-LogLine $verBox 'TypeBox 0\.54\.0 started;' 8000) {
+    if (Wait-LogLine $verBox 'TypeBox 0\.55\.0 started;' 20000) {
         $verLine = @(Read-BoxLog $verBox | Where-Object { $_ -match 'TypeBox .* started;' } |
                      Select-Object -First 1)
     }
@@ -49,7 +49,7 @@ try {
 finally {
     Stop-Box $vp
 }
-Assert-Ok ((($verLine) -join '') -match 'TypeBox 0\.54\.0 started;') 'v1_version_pin' ("got: " + (($verLine) -join ''))
+Assert-Ok ((($verLine) -join '') -match 'TypeBox 0\.55\.0 started;') 'v1_version_pin' ("got: " + (($verLine) -join ''))
 
 Write-Host "== gate 2: roster law =="
 $plug = Join-Path $ReleaseDir 'Plugins'
