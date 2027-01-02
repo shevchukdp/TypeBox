@@ -246,9 +246,15 @@ Roadmap rows in `ROADMAP-V1.md` §4/§6; one new command word per wave.
 Roadmap row in `ROADMAP-V1.md` (v1.0.0).
 
 - [ ] ABI-freeze declaration + VERSIONING policy (ABI v1 guaranteed until 2.0).
-- [ ] Authenticode code signing - SignPath OSS or Azure Trusted Signing (the v0.35
+- [~] Authenticode code signing - SignPath OSS or Azure Trusted Signing (the v0.35
       Defender `Bearfoos.A!ml` false positive is the business case; CI signs the
       artifact, zip stays canonical). **Apply early - approval takes time.**
+      v0.56: signing steps wired into `.github/workflows/build.yml` (secrets-gated
+      Azure Trusted Signing v2.0.0 / SignPath OSS v3 + `signtool verify /pa /v`);
+      pending user-side approval + repository secrets (`AZURE_TENANT_ID`,
+      `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `TS_ENDPOINT`, `TS_ACCOUNT`,
+      `TS_PROFILE` OR `SIGNPATH_API_TOKEN`, `SIGNPATH_ORG_ID`, `SIGNPATH_PROJECT`,
+      `SIGNPATH_POLICY`).
 - [ ] Installer story: portable zip canonical + `winget` manifest PR + optional
       `install.ps1`.
 - [ ] Docs site pass; E2E matrix (clean Win10/11, 96/150/200 % DPI, Win8.1 degrade
@@ -419,4 +425,14 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] tag v0.55.0 on 3597746 + RU release body (id 507517690, patched Highlights-first) + release-gate on downloaded bytes (53288599974: gate-v0550 35/35, test-v0550 14/14, digest MATCH fbf09fe7...)
 - [x] archive (`/home/shdp/content/TypeBox-releases/v0.55.0/`: zip 2444810 B, 43 entries, 26 DLLs, GATES-VERIFIED.txt)
 - [ ] manual UAT on user's PC for real cross-process file-dialog fill (UIPI integrity-level is the known risk) + code signing (RELEASE.md v1.0 exit criteria)
-- [ ] remaining follow-ups: TypeAndRun-inspired menu re-grouping; 'search add'/'snippet add' INI writes not gated under headless; gate-v0490 latent false-positive class; TrackPathUse suggestion message hardcoded Ukrainian (i18n key)
+- [x] remaining follow-ups landed in v0.56.0 (see Phase 14)
+
+## Phase 14 - v0.56.0 headless config-write laws + platform prep
+
+- [x] product: `search add|del` + `snippet add|del` headless gates (last config-write gap), TypeAndRun-inspired console menu re-grouping (4 groups, IDs/dispatch unchanged), `TrackPathUse` hardcoded UA → `STR_PATH_SUGGEST` (EN/RU/UK, kExItems [94])
+- [x] CI signing wiring: secrets-gated Azure Trusted Signing v2.0.0 / SignPath OSS v3 + `signtool verify /pa /v` before Package (`.github/workflows/build.yml`)
+- [x] `gate-v0490.ps1` latent false-positive class fixed (`-ccontains`, tolerant manifest regex, type `/plugdebug` before assert, typed-line shot probes, 4b headless evidence)
+- [x] VERSION 0.56.0 + RU CHANGELOG (Highlights-first) + ci-wave v0560 config + suite test-v0560 + gate-v0560 (W5 byte-identical INI law)
+- [x] local MinGW cross-compile clean (166 warnings = HEAD baseline, 0 errors), YAML valid, i18n tables aligned (STR_LAST=249 / kKeyNames=249 / kExItems=94)
+- [ ] Windows CI wave + tag/release gate + archive (push to main)
+- [ ] code signing approval + repository secrets (user-side), then verify signed exe on downloaded bytes

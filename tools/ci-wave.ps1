@@ -33,6 +33,7 @@ function Get-WaveConfig {
         'v0530' { return @{ Word = 'keepopen'; Cmd = 'Ctrl+Enter'; Headline = 'keep-open wave - Ctrl+Enter runs the line, the console stays open (the launch path skips HideBox; auto-hide timer untouched)'; Out = 'docs/screenshots/shot-keepopen.png'; Shot = 'keepopen' } }
         'v0540' { return @{ Word = 'uxbatch'; Cmd = ''; Headline = 'UX batch wave - context-menu alias-from-line + Tab navigation + settings-dialog clamp + frequent-path alias suggestion (headless no-op) + distribution hygiene (no shipped INI)'; Out = 'docs/screenshots/shot-uxbatch.png'; Shot = 'uxbatch' } }
         'v0550' { return @{ Word = 'jumpto'; Cmd = ''; Headline = 'jumpto wave - file-dialog quick-jump + QuickSearch tray/toggle + --add= CLI + dead-alias audit header (all headless-safe)'; Out = 'docs/screenshots/shot-jumpto.png'; Shot = 'uxbatch' } }
+        'v0560' { return @{ Word = 'headless-laws'; Cmd = ''; Headline = 'headless config-write laws (search/snippet add/del) + TypeAndRun-inspired menu grouping + localized path suggestion + gate-v0490 fix + Authenticode signing wiring'; Out = 'docs/screenshots/shot-headless-laws.png'; Shot = 'uxbatch' } }
         default { throw ('no wave config for ' + $Wave) }
     }
 }

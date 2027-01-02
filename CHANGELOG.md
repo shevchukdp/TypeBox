@@ -3,6 +3,29 @@
 All notable changes to TypeBox are documented here.
 Version source of truth: the `VERSION` file; a git tag `vX.Y.Z` must match it (enforced in CI).
 
+## [0.56.0] - 2027-01-02
+
+### Для користувача
+
+**Повний headless-закон для конфігу** — команди `search add|del` та `snippet add|del` більше ніколи не змінюють `TypeBox.ini` у headless-режимі: замість запису вони показують «[headless] would ...» і пишуть сухий рядок у журнал. Це остання дірка в гарантії, що тестові запуски не чіпають конфіг і не запускають програми.
+
+**Зручніше контекстне меню консолі** — пункти згруповано за змістом, як у TypeAndRun: редагування → дії з рядком («Створити псевдонім із рядка», «Перехід до...», QuickSearch) → налаштування → програма. Усі команди лишилися на своїх місцях у dispatch, нічого не зникло.
+
+**Підказка псевдоніма для частих шляхів тепер рідною мовою** — раніше повідомлення було hardcoded українською; тепер воно локалізоване (EN/RU/UK, для інших мов EN-запасний варіант).
+
+**Підготовка до підпису програми** — у CI додано необов'язковий крок Authenticode-підпису `TypeBox.exe` через Azure Trusted Signing або SignPath OSS (вмикається секретами репозиторію; поки секретів немає, збірка лишається непідписаною і проходить усі перевірки). Підпис знімає хибне спрацьовування Defender `Bearfoos.A!ml`.
+
+<details><summary>Технічні деталі</summary>
+
+- `RunUtilityCommands`: чотири гейти `if (g_headless)` перед `WS_(L"WebSearch"/L"Snippets", ...)` і `WritePrivateProfileStringW(..., nullptr, ...)` — `headless: would add/update/delete websearch|snippet ...` + `ShowAnswer` + `EXC_PLUGIN`
+- Контекстне меню (`ShowConsoleMenu`): перегрупування на 4 блоки з розділювачами; ID-константи та обробники `WM_COMMAND` не змінено
+- i18n: `STR_PATH_SUGGEST` додано в кінець enum (`STR_LAST=249`, `kKeyNames=249`, `kExItems` [94]); `TrackPathUse` використовує `wsprintfW(buf, L(STR_PATH_SUGGEST), ...)` замість hardcoded UA; EN/RU/UK переклади, EN fallback
+- `tests/gate/gate-v0490.ps1`: виправлено латентний клас false-positive з v0.50 — `-contains` → `-ccontains`, manifest-регекс терпить ` author=...`, `/plugdebug` тепер спочатку вводиться рядком, `tbtest shot ...` → typed-line `setmain` + Enter + `maintext`, додано позитивну headless-перевірку `4b_shot_headless_suppressed`
+- `.github/workflows/build.yml`: кроки `Detect signing provider` (Azure Trusted Signing v2.0.0 або SignPath OSS v3 за наявності секретів), `signtool verify /pa /v` перед `Package`; дозволи `actions: read`, `id-token: write`; портативний zip лишається канонічним
+- Suite `test-v0560.ps1` + gate `gate-v0560.ps1` (W1–W5: jumpto/--add=/quicksearch + 6 config-write гейтів із побайтовою ідентичністю INI) + `v0560` у `tools/ci-wave.ps1`
+
+</details>
+
 ## [0.55.0] - 2027-01-02
 
 ### Для пользователя

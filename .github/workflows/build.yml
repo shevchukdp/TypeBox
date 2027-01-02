@@ -12,6 +12,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+      actions: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -148,6 +150,84 @@ jobs:
           if ($texts -notmatch 'Внешний вид') { Write-Error "RU page name mojibake -> /utf-8 regression"; exit 1 }
           if ($texts -notmatch 'Тема')        { Write-Error "RU theme page name mojibake -> /utf-8 regression"; exit 1 }
           Write-Host "i18n gate OK: compiled RU literals intact"
+
+      # v0.56 / Phase 4 platform: Authenticode code signing (optional until
+      # secrets are configured; fixes the v0.35 Defender Bearfoos.A!ml FP).
+      # Supports Azure Trusted Signing OR SignPath OSS. The portable zip stays
+      # canonical: only build/TypeBox.exe is signed before Package.
+      - name: Detect signing provider
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          TS_ENDPOINT: ${{ secrets.TS_ENDPOINT }}
+          TS_ACCOUNT: ${{ secrets.TS_ACCOUNT }}
+          TS_PROFILE: ${{ secrets.TS_PROFILE }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORG_ID: ${{ secrets.SIGNPATH_ORG_ID }}
+          SIGNPATH_PROJECT: ${{ secrets.SIGNPATH_PROJECT }}
+          SIGNPATH_POLICY: ${{ secrets.SIGNPATH_POLICY }}
+        run: |
+          $azure = @('AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','TS_ENDPOINT','TS_ACCOUNT','TS_PROFILE') |
+            Where-Object { -not [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
+          $sp = @('SIGNPATH_API_TOKEN','SIGNPATH_ORG_ID','SIGNPATH_PROJECT','SIGNPATH_POLICY') |
+            Where-Object { -not [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
+          if ($azure.Count -eq 6)       { "SIGN_METHOD=azure" >> $env:GITHUB_ENV }
+          elseif ($sp.Count -eq 4)      { "SIGN_METHOD=signpath" >> $env:GITHUB_ENV }
+          else                          { "SIGN_METHOD=none" >> $env:GITHUB_ENV }
+          Write-Host "Authenticode provider: $env:SIGN_METHOD (unsigned build when none)"
+
+      - name: Upload unsigned exe for SignPath
+        if: env.SIGN_METHOD == 'signpath'
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: TypeBox-unsigned
+          path: build/TypeBox.exe
+
+      - name: Sign with Azure Trusted Signing
+        if: env.SIGN_METHOD == 'azure'
+        uses: azure/trusted-signing-action@v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.TS_ENDPOINT }}
+          signing-account-name: ${{ secrets.TS_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.TS_PROFILE }}
+          files: build/TypeBox.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Sign with SignPath OSS
+        if: env.SIGN_METHOD == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Restore signed exe (SignPath)
+        if: env.SIGN_METHOD == 'signpath'
+        shell: pwsh
+        run: |
+          $signed = @(Get-ChildItem -LiteralPath 'signed' -Recurse -Filter 'TypeBox.exe' -ErrorAction SilentlyContinue)
+          if ($signed.Count -ne 1) { Write-Error "signed TypeBox.exe not found in signed/"; exit 1 }
+          Copy-Item -LiteralPath $signed[0].FullName -Destination 'build/TypeBox.exe' -Force
+          Write-Host "signed exe restored from $($signed[0].FullName)"
+
+      - name: Verify Authenticode signature
+        if: env.SIGN_METHOD != 'none'
+        shell: pwsh
+        run: |
+          & signtool verify /pa /v build/TypeBox.exe
+          if ($LASTEXITCODE -ne 0) { Write-Error "Authenticode signature verification failed"; exit 1 }
 
       - name: Package
         shell: pwsh

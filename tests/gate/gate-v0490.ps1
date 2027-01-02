@@ -64,20 +64,22 @@ $aw = Join-Path $repoRoot 'tools\audit-words.ps1'
 $awOut = & powershell -ExecutionPolicy Bypass -File $aw -RepoRoot $repoRoot
 Assert-Ok ($LASTEXITCODE -eq 0) 'v2_audit_words_ok' (($awOut | Select-Object -First 1))
 
-# inline: 'shot' must be claimed by no other plugin source or the host
+# inline: 'shot' must be claimed by no other plugin source or the host.
+# v0.56: CASE-SENSITIVE (-ccontains) — PowerShell -contains is case-insensitive
+# and produced false positives (word law is about the exact lowercase word).
 $shotClaimed = @()
 Get-ChildItem -LiteralPath (Join-Path $repoRoot 'examples') -Directory -Filter 'plugin_*' | ForEach-Object {
     $src = Get-ChildItem -LiteralPath $_.FullName -Filter '*.c' | Select-Object -First 1
     if (-not $src) { return }
     $text = Get-Content -LiteralPath $src.FullName -Raw
     $lits = @([regex]::Matches($text, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-    if ($lits -contains 'shot' -and $_.Name -ne 'plugin_shot') { $shotClaimed += $_.Name }
+    if ($lits -ccontains 'shot' -and $_.Name -ne 'plugin_shot') { $shotClaimed += $_.Name }
 }
 $hostSrc = Join-Path $repoRoot 'src\main.cpp'
 if (Test-Path -LiteralPath $hostSrc) {
     $text = Get-Content -LiteralPath $hostSrc -Raw
     $lits = @([regex]::Matches($text, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-    if ($lits -contains 'shot') { $shotClaimed += 'host main.cpp' }
+    if ($lits -ccontains 'shot') { $shotClaimed += 'host main.cpp' }
 }
 Assert-Ok ($shotClaimed.Count -eq 0) 'v2_shot_word_unique' ('claimed by: ' + ($shotClaimed -join ', '))
 
@@ -94,7 +96,8 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Ok (-not (Test-Path -LiteralPath (Join-Path $box 'TypeBox.ini'))) 'L1_fresh_no_ini'
 
-    Assert-LogWait $box 'plugin manifest: shot ok \(words=[0-9]+\)' 'L10_manifest_shot' 8000
+    # tolerate the ` author=...` suffix the host appends inside (words=N)
+    Assert-LogWait $box 'plugin manifest: shot ok \(words=[0-9]+' 'L10_manifest_shot' 8000
     Assert-Log $box 'FAULTED|plugin load failed|plugin manifest: .* collides|plugin manifest: .* needs TypeBox' 'L11_clean_boot' -Absent
 
     Tb $tb @('setmain', 'cal') | Out-Null
@@ -103,6 +106,11 @@ try {
     $r = Tb $tb @('dd')
     Assert-Ok (($r.Lines -join '') -match 'dd=vis=\d+\|TypeBoxDropDown\|') 'L2_dd_title'
 
+    # The gate asserted /plugdebug WITHOUT typing the line (v0.50 class fix):
+    # type it first so the log line exists on these very bytes.
+    Tb $tb @('setmain', '/plugdebug') | Out-Null
+    Tb $tb @('mainkey', '13') | Out-Null
+    Start-Sleep -Milliseconds 1200
     Assert-Log $box 'plugdebug: 25 \| .+ (ok|idle|FAULT) \d+/\d+ms et \d+/\d+ms' 'L3_plugdebug_prefix'
     Assert-Log $box 'shot (ok|idle|FAULT) \d+/\d+ms' 'L3_shot_roster_line'
 
@@ -153,12 +161,16 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Log $boxG 'FAULTED' '4a_startup_no_fault' -Absent
 
-    $h = Tb $tbG @('shot')
-    Assert-Ok ($h.Code -eq 0 -and (($h.Lines -join '') -match 'shot')) '4a_shot_help' `
-        ('code=' + $h.Code + ' | ' + (($h.Lines -join ' ')))
+    # Typed-line probes: tbtest has NO 'shot' command; setmain + Enter +
+    # maintext is the proven pattern (v0.50 gate fix class).
+    Tb $tbG @('setmain', 'shot') | Out-Null
+    Tb $tbG @('mainkey', '13') | Out-Null
+    $hTxt = Get-BoxText $tbG 'shot'
+    Assert-Ok ($hTxt -match 'shot') '4a_shot_help' $hTxt
 
-    $s = Tb $tbG @('shot', 'now')
-    $sTxt = ($s.Lines -join '')
+    Tb $tbG @('setmain', 'shot now') | Out-Null
+    Tb $tbG @('mainkey', '13') | Out-Null
+    $sTxt = Get-BoxText $tbG 'shot: saved'
     Assert-Ok ($sTxt -match 'shot: saved') '4a_shot_now_saved' $sTxt
     Assert-Ok ($sTxt -match '\(clipboard\)') '4a_shot_now_clipboard' $sTxt
     $pngM = [regex]::Match($sTxt, '\b([^\s()]+\.png)')
@@ -183,8 +195,12 @@ try {
     Start-Sleep -Milliseconds 2500
     Assert-Log $boxH 'FAULTED' '4b_startup_no_fault' -Absent
     $pngsBefore = @(Get-ChildItem -LiteralPath $boxH -Filter 'shot*.png' -ErrorAction SilentlyContinue)
-    $s = Tb $tbH @('shot', 'now')
-    $sTxt = ($s.Lines -join '')
+    Tb $tbH @('setmain', 'shot now') | Out-Null
+    Tb $tbH @('mainkey', '13') | Out-Null
+    Start-Sleep -Milliseconds 900
+    # Plugin returns 0 under headless (OutputDebugStringA does not reach the log),
+    # so RunLine's shell-mode refusal is the positive headless evidence.
+    Assert-Log $boxH 'headless: would run \(shell mode suppressed\): shot now' '4b_shot_headless_suppressed'
     # headless: plugin must not create a PNG file (OutputDebugStringA does not
     # reach the console answer, so we assert file absence instead).
     $pngsAfter = @(Get-ChildItem -LiteralPath $boxH -Filter 'shot*.png' -ErrorAction SilentlyContinue)

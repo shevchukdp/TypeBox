@@ -4672,6 +4672,13 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                 bool existed = false;
                 for (auto& e : g_webLinks)
                     if (_wcsicmp(e.name.c_str(), nm.c_str()) == 0) { existed = true; break; }
+                if (g_headless) {   // v0.56: config writes never land under headless
+                    LogInfo(L"headless: would " + std::wstring(existed ? L"update" : L"add") +
+                            L" websearch " + nm + L" -> " + url);
+                    ShowAnswer(mainWnd, std::wstring(L"search: [headless] would ") +
+                               (existed ? L"update " : L"add ") + nm);
+                    return EXC_PLUGIN;
+                }
                 WS_(L"WebSearch", nm.c_str(), url);
                 LoadWebSearch();
                 LogInfo(L"search: " + nm + L" " + (existed ? L"updated -> " : L"added -> ") + url);
@@ -4686,6 +4693,11 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                     if (_wcsicmp(e.name.c_str(), nm.c_str()) == 0) { found = true; break; }
                 if (!found) {
                     ShowAnswer(mainWnd, L"search: no engine '" + nm + L"'");
+                    return EXC_PLUGIN;
+                }
+                if (g_headless) {   // v0.56: config writes never land under headless
+                    LogInfo(L"headless: would delete websearch " + nm);
+                    ShowAnswer(mainWnd, L"search: [headless] would delete " + nm);
                     return EXC_PLUGIN;
                 }
                 WritePrivateProfileStringW(L"WebSearch", nm.c_str(), nullptr, g_iniPath.c_str());
@@ -4756,6 +4768,13 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                 bool existed = false;
                 for (auto& e : g_snippets)
                     if (_wcsicmp(e.name.c_str(), nm.c_str()) == 0) { existed = true; break; }
+                if (g_headless) {   // v0.56: config writes never land under headless
+                    LogInfo(L"headless: would " + std::wstring(existed ? L"update" : L"add") +
+                            L" snippet " + nm + L" (" + std::to_wstring((int)text.size()) + L" chars)");
+                    ShowAnswer(mainWnd, std::wstring(L"snippet: [headless] would ") +
+                               (existed ? L"update " : L"add ") + nm);
+                    return EXC_PLUGIN;
+                }
                 WS_(L"Snippets", nm.c_str(), text);
                 LoadSnippets();
                 LogInfo(L"snippet: " + nm + L" " + (existed ? L"updated" : L"added") +
@@ -4771,6 +4790,11 @@ static int RunUtilityCommands(const std::wstring& line, HWND mainWnd) {
                     if (_wcsicmp(e.name.c_str(), nm.c_str()) == 0) { found = true; break; }
                 if (!found) {
                     ShowAnswer(mainWnd, L"snippet: no snippet '" + nm + L"'");
+                    return EXC_PLUGIN;
+                }
+                if (g_headless) {   // v0.56: config writes never land under headless
+                    LogInfo(L"headless: would delete snippet " + nm);
+                    ShowAnswer(mainWnd, L"snippet: [headless] would delete " + nm);
                     return EXC_PLUGIN;
                 }
                 WritePrivateProfileStringW(L"Snippets", nm.c_str(), nullptr, g_iniPath.c_str());
@@ -5413,11 +5437,13 @@ static void TrackPathUse(const std::wstring& line, HWND mainWnd) {
         }
         // Show suggestion in the console. Point at the Aliases settings page
         // (always available) - aliases have no CLI `add` verb, so do NOT echo a
-        // fake command; the name is pre-derived to save typing. (Hardcoded UA
-        // for now - i18n key is a follow-up.)
-        std::wstring msg = L"💡 Часто запускаєте «" + key + L"» (" + std::to_wstring(r.count) + L" разів). "
-                         + L"Запропонований алиас: «" + r.suggestedAlias + L"». Створіть його в "
-                         + L"Параметри → Псевдоніми (або ПКМ у консолі → «Створити псевдонім із рядка»).";
+        // fake command; the name is pre-derived to save typing.
+        // v0.56: localized via STR_PATH_SUGGEST (EN/RU/UK, EN fallback).
+        wchar_t buf[1024];
+        wsprintfW(buf, L(STR_PATH_SUGGEST),
+                  key.size() > 240 ? key.substr(0, 240).c_str() : key.c_str(),
+                  r.count, r.suggestedAlias.c_str());
+        std::wstring msg = L"💡 " + std::wstring(buf);
         ShowAnswer(mainWnd, msg);
         LogInfo(L"alias suggestion: " + key + L" -> " + r.suggestedAlias);
     }
@@ -7545,18 +7571,22 @@ static void ShowConsoleMenu(HWND hWnd, POINT pt) {
     AppendMenuW(menu, MF_STRING, IDCT_COPY,    Lc(STR_CTX_COPY));
     AppendMenuW(menu, MF_STRING, IDCT_PASTE,   Lc(STR_CTX_PASTE));
     AppendMenuW(menu, MF_STRING, IDCT_SELALL,  Lc(STR_CTX_SELALL));
+    // v0.56: TypeAndRun-inspired re-grouping - edit | line actions |
+    // configuration | app. Every ID keeps its previous numeric value and
+    // dispatch handler; only the visual grouping and separators change.
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, IDCT_ALIAS_FROM_LINE, Lc(STR_CTX_ALIAS_FROM_LINE));
+    AppendMenuW(menu, MF_STRING, IDCT_JUMPTO,   Lc(STR_CTX_JUMPTO));
+    AppendMenuW(menu, MF_STRING, IDCT_QUICKSEARCH, L(STR_TRAY_QUICKSEARCH));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDCT_SETTINGS, Lc(STR_CTX_SETTINGS));
     AppendMenuW(menu, MF_STRING, IDCT_ALIASES,  Lc(STR_CTX_ALIASES));
     AppendMenuW(menu, MF_STRING, IDCT_PLUGINS,  Lc(STR_CTX_PLUGINS));
-    AppendMenuW(menu, MF_STRING, IDCT_ALIAS_FROM_LINE, Lc(STR_CTX_ALIAS_FROM_LINE));
     AppendMenuW(menu, MF_STRING, IDCT_THEME,    Lc(STR_CTX_THEME));
     AppendMenuW(menu, MF_STRING, IDCT_LANG,     Lc(STR_CTX_LANG));
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDCT_RELOAD,   Lc(STR_CTX_RELOAD));
     AppendMenuW(menu, MF_STRING, IDCT_INIDIR,   Lc(STR_CTX_INIDIR));
-    AppendMenuW(menu, MF_STRING, IDCT_QUICKSEARCH, L(STR_TRAY_QUICKSEARCH));
-    AppendMenuW(menu, MF_STRING, IDCT_JUMPTO,   Lc(STR_CTX_JUMPTO));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDCT_ABOUT,    Lc(STR_CTX_ABOUT));
     AppendMenuW(menu, MF_STRING, IDCT_HELP,     Lc(STR_CTX_HELP));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
