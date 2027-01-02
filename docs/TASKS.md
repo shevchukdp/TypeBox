@@ -434,5 +434,7 @@ UIA provider для painted drop-down (ROADMAP #76 / RI2 #184) — послед�
 - [x] `gate-v0490.ps1` latent false-positive class fixed (`-ccontains`, tolerant manifest regex, type `/plugdebug` before assert, typed-line shot probes, 4b headless evidence)
 - [x] VERSION 0.56.0 + RU CHANGELOG (Highlights-first) + ci-wave v0560 config + suite test-v0560 + gate-v0560 (W5 byte-identical INI law)
 - [x] local MinGW cross-compile clean (166 warnings = HEAD baseline, 0 errors), YAML valid, i18n tables aligned (STR_LAST=249 / kKeyNames=249 / kExItems=94)
-- [ ] Windows CI wave + tag/release gate + archive (push to main)
+- [x] Windows CI green FIRST TRY (main 53293213496, tag 53293599071: test-v0560 18/18 x2, aliases 25/25 x2, regress 10/10, shot-headless-laws.png c7b43d1, audit-words OK)
+- [x] tag v0.56.0 on 984cbaf + RU release body (id 507563821) + release-gate on downloaded bytes (53293929819: gate-v0560 43/43, test-v0560 18/18, digest MATCH 29bbccbb...)
+- [x] archive (`/home/shdp/content/TypeBox-releases/v0.56.0/`: zip 2446064 B, 43 entries, 26 DLLs, GATES-VERIFIED.txt)
 - [ ] code signing approval + repository secrets (user-side), then verify signed exe on downloaded bytes
