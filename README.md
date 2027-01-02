@@ -566,6 +566,24 @@ import/export, Unicode, fuzzy search, info modules, ConPTY terminal mode, profil
 
 **License: GPL-3.0** — the same license as the ancestor project, TypeAndRun. See [LICENSE](LICENSE).
 
+## Code signing policy
+
+TypeBox applies for free OSS Authenticode signing through SignPath OSS. Once the
+application is approved, release binaries are signed in CI via the SignPath GitHub
+Actions connector with manual approval by the project owner; the portable ZIP stays
+canonical and its SHA-256 is published on each GitHub Release.
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+- **Roles:** committers/reviewers maintain the repository and CI build graph;
+  the project owner is the sole Approver of every signing request.
+- **Scope:** only binaries built from this repository's own sources (`TypeBox.exe`
+  and shipped plugin DLLs) are signed; no third-party or modified binaries.
+- **Privacy:** This program will not transfer any information to other networked
+  systems unless specifically requested by the user or the person installing or
+  operating it. (Offline-first: network access happens only on an explicitly typed
+  command such as `/update`, `weather`, `yt` or `nettools`.)
+
 ## Docs
 
 - [CHANGELOG.md](CHANGELOG.md) — what shipped in every release, gate counts included
